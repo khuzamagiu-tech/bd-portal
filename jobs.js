@@ -17,7 +17,7 @@ $("home").insertAdjacentHTML("beforeend", `
   <div id="detail"></div>
 </section>`);
 
-let rows = [], reportRows = [];
+let rows = [], reportRows = [], page = 0, loadId = 0;
 const who = (r) => r.profiles?.email ?? "unknown";
 const count = (list, field, from, to) =>
   list.filter((r) => r[field] && new Date(r[field]) >= from && new Date(r[field]) < to).length;
@@ -50,10 +50,23 @@ function render() {
     const [a, e, l] = ["created_at", "email_sent_at", "lead_at"].map((f) => count(mine, f, from, to));
     return [person, a, e, l, a ? Math.round((l / a) * 100) + "%" : "-"];
   });
+  reportRows = reportRows.filter((r) => r[1] || r[2] || r[3]);
   $("report").replaceChildren(table(["BD person", "Applies", "Outreach emails", "Leads", "Leads per apply"], reportRows));
 
-  $("apps").replaceChildren(table(["Date and time", "Company", "Job", "Profile", "BD", "Email sent", "Lead", "Record"],
-    rows.filter((r) => count([r], "created_at", from, to)).map((r) => {
+  const inMonth = rows.filter((r) => count([r], "created_at", from, to));
+  const pages = Math.max(1, Math.ceil(inMonth.length / 50));
+  page = Math.min(page, pages - 1);
+  const move = (text, step) => {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.disabled = page + step < 0 || page + step >= pages;
+    b.onclick = () => { page += step; render(); };
+    return b;
+  };
+  const pager = document.createElement("p");
+  pager.append(move("Previous", -1), ` Page ${page + 1} of ${pages} (${inMonth.length} applications) `, move("Next", 1));
+  $("apps").replaceChildren(pager, table(["Date and time", "Company", "Job", "Profile", "BD", "Email sent", "Lead", "Record"],
+    inMonth.slice(page * 50, page * 50 + 50).map((r) => {
       const view = document.createElement("button");
       view.textContent = "View";
       view.onclick = () => showRecord(r);
@@ -97,13 +110,23 @@ async function showRecord(row) {
 }
 
 async function loadJobs() {
+  const id = ++loadId;
+  const [yy, mm] = $("month").value.split("-").map(Number);
+  const start = new Date(yy, mm - 1, 1).toISOString(), end = new Date(yy, mm, 1).toISOString();
+  const n = new Date();
+  // Earliest date needed for Today, This week and This month.
+  const recent = new Date(Math.min(new Date(n.getFullYear(), n.getMonth(), 1),
+    new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7)))).toISOString();
+  const wanted = ["created_at", "email_sent_at", "lead_at"]
+    .map((f) => `and(${f}.gte.${start},${f}.lt.${end}),${f}.gte.${recent}`).join(",");
   $("jobsMsg").textContent = "Loading...";
   $("detail").replaceChildren();
   const all = [];
-  for (let start = 0; ; start += 1000) {
+  for (let offset = 0; ; offset += 1000) {
     const { data, error } = await db.from("leads")
       .select("id, company_name, job_title, candidate, created_at, email_sent_at, lead_at, profiles(email)")
-      .order("id", { ascending: false }).range(start, start + 999);
+      .or(wanted).order("id", { ascending: false }).range(offset, offset + 999);
+    if (id !== loadId) return;
     if (error) return ($("jobsMsg").textContent = error.message);
     all.push(...data);
     if (data.length < 1000) break;
@@ -115,7 +138,7 @@ async function loadJobs() {
 
 const now = new Date();
 $("month").value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-$("month").onchange = () => $("month").value && render();
+$("month").onchange = () => { if ($("month").value) { page = 0; loadJobs(); } };
 $("csv").onclick = () => {
   const text = [["BD person", "Applies", "Outreach emails", "Leads", "Leads per apply"], ...reportRows]
     .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
