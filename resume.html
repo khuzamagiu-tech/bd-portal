@@ -62,6 +62,21 @@ button{box-shadow:0 0 14px rgba(34,211,238,.22)}button.alt{box-shadow:none}
 #cmdpresets button{font-weight:400;text-align:left}
 #cmdlog div{font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding:6px 0}
 </style>
+<style>
+/* Same theme as the portal: white, orange and black. The printed resume is not changed. */
+html:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#ddd;--accent:#c2470f;--warn:#b42318;--ok-bg:#e7f4ec;--miss-bg:#fdecea}
+html body{background:#fff;color:#000}
+body::before{display:none}
+body h1,body h2{color:#c2470f;background:none;-webkit-text-fill-color:currentColor;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0}
+body h2::before{content:none}
+body section{background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 2px 10px #0000000d}
+body button{background:#c2470f;border-color:#c2470f;color:#fff;box-shadow:none;border-radius:8px}
+body button:hover{filter:brightness(.92)}
+body button.alt{background:#fff;color:#c2470f}
+body .chips button.chip{background:var(--miss-bg);color:#000;border:1px dashed var(--warn)}
+body .chips button.chip.on{background:#c2470f;color:#fff}
+body input,body textarea,body select{border-radius:8px}
+</style>
 </head>
 <body>
 <header>
