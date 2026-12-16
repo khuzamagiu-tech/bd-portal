@@ -2,7 +2,7 @@
 const STATUSES = ["New", "Reviewing", "Approved", "Rejected"];
 
 document.head.insertAdjacentHTML("beforeend", `<style>
-#preLead select{width:100%;padding:.6rem;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+#preLead textarea,#preLead select{width:100%;padding:.6rem;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
 #preLead form button{margin-top:1.25rem}
 #preLead li{list-style:none;border-top:1px solid var(--line);padding:1rem 0;overflow-wrap:anywhere}
 #preLead ul{padding:0}
@@ -17,6 +17,7 @@ $("home").insertAdjacentHTML("beforeend", `
     <label for="company">Company name</label><input id="company" required>
     <label for="website">Website link</label><input id="website" type="url" placeholder="https://">
     <label for="jd">Job description link</label><input id="jd" type="url" placeholder="https://" required>
+    <label for="jdText">Job description text</label><textarea id="jdText" rows="6"></textarea>
     <label for="status">Status</label><select id="status"></select>
     <button id="saveBtn">Save job</button>
   </form>
@@ -54,11 +55,25 @@ async function loadPreLeads() {
     select.addEventListener("change", async () => {
       const { error } = await db.from("pre_leads")
         .update({ status: select.value }).eq("id", job.id);
+      if (error) select.value = job.status;
+      else job.status = select.value;
       $("preMsg").textContent = error ? error.message : "Status updated.";
     });
     li.append(name, info, link("Job description", job.jd_link));
     if (job.website) li.append(link("Website", job.website));
     li.append(select);
+    const text = document.createElement("textarea");
+    text.rows = 3;
+    text.placeholder = "Paste the job description, then click outside the box to save";
+    text.setAttribute("aria-label", "Job description of " + job.company_name);
+    text.value = job.jd_text ?? "";
+    text.addEventListener("change", async () => {
+      const { error } = await db.from("pre_leads")
+        .update({ jd_text: text.value.trim() || null }).eq("id", job.id);
+      $("preMsg").textContent = error ? error.message : "Description saved.";
+      alert($("preMsg").textContent);
+    });
+    li.append(text);
     return li;
   }));
   if (!data.length) $("preList").textContent = "No jobs yet. Add your first one with the form.";
@@ -75,6 +90,7 @@ $("preForm").addEventListener("submit", async (event) => {
       website: $("website").value.trim() || null,
       jd_link: $("jd").value.trim(),
       status: $("status").value,
+      jd_text: $("jdText").value.trim() || null,
     }));
     if (!error) {
       $("preForm").reset();
