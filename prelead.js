@@ -1,0 +1,107 @@
+// Pre Lead page. Uses db and $ from app.js.
+const STATUSES = ["New", "Reviewing", "Approved", "Rejected"];
+
+document.head.insertAdjacentHTML("beforeend", `<style>
+#preLead select{width:100%;padding:.6rem;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+#preLead form button{margin-top:1.25rem}
+#preLead li{list-style:none;border-top:1px solid var(--line);padding:1rem 0;overflow-wrap:anywhere}
+#preLead ul{padding:0}
+#preLead a{color:var(--accent);margin-right:1rem}
+#preLead li select{width:auto;display:block;margin-top:.5rem}
+</style>`);
+
+$("home").insertAdjacentHTML("beforeend", `
+<section id="preLead" hidden>
+  <h2>Add a job</h2>
+  <form id="preForm">
+    <label for="company">Company name</label><input id="company" required>
+    <label for="website">Website link</label><input id="website" type="url" placeholder="https://">
+    <label for="jd">Job description link</label><input id="jd" type="url" placeholder="https://" required>
+    <label for="status">Status</label><select id="status"></select>
+    <button id="saveBtn">Save job</button>
+  </form>
+  <p id="preMsg" role="status"></p>
+  <h2>Saved jobs</h2>
+  <ul id="preList"></ul>
+</section>`);
+
+STATUSES.forEach((s) => $("status").add(new Option(s)));
+const day = (value) => new Date(value).toLocaleString();
+
+function link(text, url) {
+  const a = document.createElement("a");
+  a.textContent = text;
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener";
+  return a;
+}
+
+async function loadPreLeads() {
+  const { data, error } = await db.from("pre_leads")
+    .select("*, profiles(email)").order("created_at", { ascending: false });
+  if (error) return ($("preMsg").textContent = error.message);
+  $("preList").replaceChildren(...data.map((job) => {
+    const li = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = job.company_name;
+    const info = document.createElement("div");
+    info.textContent = `Added ${day(job.created_at)} by ${job.profiles?.email ?? "unknown"}`;
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", "Status of " + job.company_name);
+    STATUSES.forEach((s) => select.add(new Option(s)));
+    select.value = job.status;
+    select.addEventListener("change", async () => {
+      const { error } = await db.from("pre_leads")
+        .update({ status: select.value }).eq("id", job.id);
+      $("preMsg").textContent = error ? error.message : "Status updated.";
+    });
+    li.append(name, info, link("Job description", job.jd_link));
+    if (job.website) li.append(link("Website", job.website));
+    li.append(select);
+    return li;
+  }));
+  if (!data.length) $("preList").textContent = "No jobs yet. Add your first one with the form.";
+}
+
+$("preForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("saveBtn").disabled = true;
+  const name = $("company").value.trim();
+  let { data: last, error } = await db.rpc("company_last_added", { name });
+  if (!error && (!last || confirm(`${name} was already added on ${day(last)}. Save anyway?`))) {
+    ({ error } = await db.from("pre_leads").insert({
+      company_name: name,
+      website: $("website").value.trim() || null,
+      jd_link: $("jd").value.trim(),
+      status: $("status").value,
+    }));
+    if (!error) {
+      $("preForm").reset();
+      $("preMsg").textContent = "Job saved.";
+      await loadPreLeads();
+    }
+  }
+  if (error) $("preMsg").textContent = error.message;
+  $("saveBtn").disabled = false;
+});
+
+document.querySelectorAll("nav button").forEach((button) => {
+  button.addEventListener("click", () => {
+    const open = button.dataset.page === "Pre Lead";
+    $("preLead").hidden = !open;
+    if (open) {
+      $("panel").hidden = true;
+      $("preMsg").textContent = "";
+      loadPreLeads();
+    }
+  });
+});
+
+db.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_OUT") {
+    $("preLead").hidden = true;
+    $("preList").replaceChildren();
+    $("preForm").reset();
+  }
+});
