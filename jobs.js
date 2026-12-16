@@ -52,12 +52,12 @@ function render() {
   });
   $("report").replaceChildren(table(["BD person", "Applies", "Outreach emails", "Leads", "Leads per apply"], reportRows));
 
-  $("apps").replaceChildren(table(["Date and time", "Company", "Job", "By", "Email sent", "Lead", "Record"],
+  $("apps").replaceChildren(table(["Date and time", "Company", "Job", "Profile", "BD", "Email sent", "Lead", "Record"],
     rows.filter((r) => count([r], "created_at", from, to)).map((r) => {
       const view = document.createElement("button");
       view.textContent = "View";
       view.onclick = () => showRecord(r);
-      return [new Date(r.created_at).toLocaleString(), r.company_name, r.job_title ?? "", who(r),
+      return [new Date(r.created_at).toLocaleString(), r.company_name, r.job_title ?? "", r.candidate ?? "", who(r),
         tick(r, "email_sent_at"), tick(r, "lead_at"), view];
     })));
 }
@@ -102,7 +102,7 @@ async function loadJobs() {
   const all = [];
   for (let start = 0; ; start += 1000) {
     const { data, error } = await db.from("leads")
-      .select("id, company_name, job_title, created_at, email_sent_at, lead_at, profiles(email)")
+      .select("id, company_name, job_title, candidate, created_at, email_sent_at, lead_at, profiles(email)")
       .order("id", { ascending: false }).range(start, start + 999);
     if (error) return ($("jobsMsg").textContent = error.message);
     all.push(...data);
