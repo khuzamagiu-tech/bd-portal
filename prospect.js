@@ -23,6 +23,13 @@ function openJob(job) {
   $("jobLinks").replaceChildren(link("Open job description", job.jd_link));
   if (job.website) $("jobLinks").append(link("Website", job.website));
   $("jobText").textContent = job.jd_text || "No job description text added yet.";
+  const resume = document.createElement("button");
+  resume.textContent = "Create resume";
+  resume.addEventListener("click", () => {
+    localStorage.setItem("portalJob", JSON.stringify({ company: job.company_name, jd: job.jd_text || "" }));
+    window.open("resume.html", "_blank");
+  });
+  $("jobLinks").append(" ", resume);
   $("jobDetail").hidden = false;
   $("jobDetail").scrollIntoView();
 }
