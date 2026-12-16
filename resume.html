@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logic Automated Board</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#070b14;--card:#0f172a;--ink:#e6edf7;--mut:#8b9bb4;--line:#1e2a44;--accent:#22d3ee;--warn:#ff7b72;--ok-bg:#0d3b46;--miss-bg:#3b1d2a}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:20px 24px 4px}
+h1{margin:0;font-size:24px}
+header p{margin:4px 0 0;color:var(--mut);max-width:72ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px 24px 32px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+h2{margin:0 0 8px;font-size:16px}
+label{display:block;font-weight:600;margin:12px 0 4px;font-size:14px}
+textarea,input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+textarea{min-height:170px;resize:vertical}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+button{font:inherit;font-weight:600;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#02141c;padding:8px 14px;cursor:pointer}
+button.alt{background:transparent;color:var(--accent)}
+button:disabled{opacity:.55;cursor:wait}
+
+.hint{color:var(--mut);font-size:13px;margin:4px 0 0}
+.score{font-size:34px;font-weight:700;color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{padding:2px 9px;border-radius:99px;font-size:13px;background:var(--ok-bg)}
+.chip.miss{background:var(--miss-bg)}
+.chips button.chip{font-weight:400;font-size:13px;padding:2px 9px;border:1px dashed var(--warn);background:var(--miss-bg);color:var(--ink);border-radius:99px;cursor:pointer}.chips button.chip.on{background:var(--accent);border:1px solid var(--accent);color:#02141c}
+.hi{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.hi .row{flex-shrink:0}
+.qa{padding:10px 0;border-bottom:1px solid var(--line)}.qa textarea{min-height:90px}
+body{background:radial-gradient(1100px 500px at 90% -10%,rgba(34,211,238,.13),transparent),radial-gradient(900px 400px at 0 0,rgba(139,92,246,.11),transparent),var(--bg);background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(rgba(148,163,184,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.05) 1px,transparent 1px);background-size:36px 36px}
+header,main{position:relative;z-index:1}
+h1,h2{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.02em}
+h1{font-size:27px;background:linear-gradient(90deg,#22d3ee,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
+h2::before{content:"> ";color:var(--accent)}
+section{background:rgba(15,23,42,.85);box-shadow:0 0 0 1px rgba(34,211,238,.06),0 10px 28px rgba(0,0,0,.4)}
+button{box-shadow:0 0 14px rgba(34,211,238,.22)}button.alt{box-shadow:none}
+#status{margin-top:8px;font-size:14px;min-height:20px}
+#status.err{color:var(--warn)}
+.wide{grid-column:1/-1}
+.fmt{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:6px}
+.fmt label{margin:0 0 3px;font-size:13px}
+#badge{font-size:14px;color:var(--mut)}
+#pdfview{width:100%;max-width:860px;height:980px;border:1px solid var(--line);border-radius:6px;margin-top:12px;background:#fff;display:none}
+#preview{background:#fff;color:#000;border:1px solid var(--line);border-radius:4px;padding:34px 40px;margin-top:12px;font:10pt/1.35 Arial,Helvetica,sans-serif;max-width:816px;display:none}
+#preview .nm{font-size:20pt;font-weight:700;margin:0;text-transform:uppercase}
+#preview .s{font-weight:700;text-transform:uppercase;border-bottom:1.5px solid #000;margin:12px 0 4px}
+#preview .h3{display:flex;justify-content:space-between;font-weight:700;margin-top:6px}
+#preview p{margin:2px 0}#preview ul{margin:2px 0;padding-left:18px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media(max-width:1000px){.split{grid-template-columns:1fr}}
+.cmdp{position:sticky;top:12px;margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg)}
+.cmdp h2{margin:0 0 6px}
+.cmdp .row button{padding:5px 10px;font-size:13px}
+#cmdpresets button{font-weight:400;text-align:left}
+#cmdlog div{font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding:6px 0}
+</style>
+</head>
+<body>
+<header>
+ <h1>Logic Automated Board</h1>
+ <p>Add the job description for every lead. Generate an ATS-friendly resume, outreach email, Wellfound note, cover letter and application answers from it.</p>
+</header>
+<main>
+ <section>
+  <h2>1. Inputs</h2>
+  <label for="jd">Job description (required every time)</label>
+  <textarea id="jd" placeholder="Paste the full job posting here"></textarea>
+  <label for="me">Candidate details (fill once, then lock)</label>
+  <div class="row" style="margin:0 0 6px"><button id="melock" class="alt">Save &amp; lock</button><span id="mestat" class="hint"></span></div>
+  <textarea id="me" placeholder="Paste the candidate's current resume text, or: name, title, email, phone, city, LinkedIn, jobs (title, company, city, dates, what they did), education, skills, projects"></textarea>
+  <div class="row"><button id="newlead" class="alt">Start new lead</button></div>
+  <p class="hint">Only facts you provide are used. “Start new lead” clears the job description and all generated text but keeps the locked candidate details.</p>
+ </section>
+
+ <section>
+  <h2>2. Keyword match</h2>
+  <div class="score" id="score">–</div>
+  <div class="hint" id="scoreHint">Click “Check match” to compare the job description with your text. Works offline, no AI needed.</div>
+  <div class="chips" id="found"></div>
+  <div class="hint" style="margin-top:10px">Missing keywords. Click the ones the candidate truly has or knows (they turn green), then press “Add selected keywords to resume”:</div>
+  <div class="chips" id="missing"></div>
+  <div class="row"><button id="selall" class="alt">Select all missing</button><button id="selnone" class="alt">Clear selection</button></div>
+  <div class="row"><button id="check" class="alt">Check match</button><button id="addkw">Add selected keywords to resume</button></div>
+
+  <h2 style="margin-top:20px">3. AI settings (free)</h2>
+  <label for="key">Google Gemini API key</label>
+  <input id="key" type="password" placeholder="From aistudio.google.com/apikey" autocomplete="off">
+  <label for="model">Model</label>
+  <input id="model" list="models" value="gemini-3.5-flash-lite">
+  <datalist id="models"></datalist>
+  <div class="row" style="margin-top:8px"><button id="find" class="alt">Find models for my key</button></div>
+  <p class="hint">If the model name gives an error, click “Find models” and it fills in a working Flash-Lite model.</p>
+  <div class="row"><button id="gen">Generate ATS resume</button></div>
+  <div id="status" role="status"></div>
+ </section>
+
+ <section class="wide">
+  <h2>4. Resume text</h2>
+  <p class="hint">Edit freely. Format: name, title, contact lines, then ## headings, ### job or project lines (title | dates · city), and - bullets.</p>
+  <div class="fmt" style="margin-bottom:10px">
+   <div><label for="lead_job">Profile / job title (auto-filled)</label><input id="lead_job" placeholder="e.g. Python Developer"></div>
+   <div><label for="lead_co">Company (auto-filled from the job description)</label><input id="lead_co" placeholder="Edit it if it is wrong or empty"></div>
+   <div><label for="o_tpl">Resume template (choose before generating)</label><select id="o_tpl" style="width:100%;padding:8px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px"><option value="1">Template 1 (current)</option><option value="2">Template 2 (classic, centered header)</option>
+<option value="3">Template 3 (attached design: skill chips, experience bars)</option></select></div>
+   <div><label style="display:flex;gap:8px;align-items:center;margin-top:22px;font-weight:600"><input type="checkbox" id="o_role" checked style="width:auto"> Current role title = job title from the JD</label><p class="hint">The headline under the name always uses the JD title. This also renames the most recent job. Employers verify titles, so turn it off if the candidate's real title is very different.</p></div>
+  </div>
+  <textarea id="out" style="min-height:260px" placeholder="Generated resume appears here"></textarea>
+  <div class="row"><button id="skgen" class="alt">Rewrite skills for this job description</button></div>
+  <div id="skstat" role="status" style="min-height:20px;margin-top:6px;font-size:14px"></div>
+ </section>
+
+ <section class="wide">
+  <h2>5. Layout and PDF</h2>
+  <div class="fmt">
+   <div><label for="o_fs">Font size (pt)</label><input id="o_fs" type="number" min="8" max="12" step="0.25"></div>
+   <div><label for="o_lh">Line spacing</label><input id="o_lh" type="number" min="1.05" max="1.7" step="0.02"></div>
+   <div><label for="o_m">Side margin (pt)</label><input id="o_m" type="number" min="24" max="72" step="2"></div>
+   <div><label for="o_tb">Top/bottom margin (pt)</label><input id="o_tb" type="number" min="24" max="72" step="2"></div>
+   <div><label for="o_sg">Space before sections (pt)</label><input id="o_sg" type="number" min="4" max="28" step="1"></div>
+  </div>
+  <div class="row">
+   <label for="fitTo" style="margin:0">Fit to</label><select id="fitTo" style="width:auto;padding:8px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px"><option value="auto">Auto</option><option value="1">1 page</option><option value="2">2 pages</option></select><button id="fit">Auto-fit pages</button>
+   <button id="reset" class="alt">Reset layout</button>
+   <button id="pdf">Download PDF</button>
+   <button id="txt" class="alt">Download .txt</button>
+   <button id="copy" class="alt">Copy text</button>
+   <span id="badge"></span>
+  </div>
+  <p class="hint">Auto-fit: choose 1 page or 2 pages and it tightens spacing, margins and font size (down to a small but readable minimum) until the resume fits. “Auto” only acts when the last page is less than half full. Bigger values spread the resume out, smaller values pull it together. The preview below is the real PDF.</p>
+  <div id="pmsg" class="hint" style="min-height:20px"></div>
+  <div class="split">
+   <div class="splitL">
+    <iframe id="pdfview" title="PDF preview"></iframe>
+    <div id="preview"></div>
+   </div>
+   <aside class="cmdp">
+    <h2>Command</h2>
+    <p class="hint">Tell the AI what to change in the resume. It edits only what you ask and keeps the rest. Facts you state here are added as you write them.</p>
+    <textarea id="cmd" style="min-height:130px" placeholder="e.g. Move Docker and AWS to the front of the skills line, shorten the summary to 2 sentences, make the first bullet of the current job mention CI/CD"></textarea>
+    <div class="row" style="margin-top:8px"><button id="cmdgo">Apply edit</button><button id="cmdundo" class="alt">Undo</button></div>
+    <div id="cmdstat" role="status" style="min-height:20px;margin-top:8px;font-size:14px"></div>
+    <div class="hint" style="margin-top:8px">Quick prompts</div>
+    <div class="row" id="cmdpresets" style="margin-top:6px"></div>
+    <div id="cmdlog"></div>
+   </aside>
+  </div>
+ </section>
+ <section class="wide">
+  <h2>6. Outreach email</h2>
+  <p class="hint">A short email to a recruiter or hiring manager, written from the job description and the resume above. It uses only facts that appear in the resume.</p>
+  <div class="fmt">
+   <div><label for="em_to">Recipient name (optional)</label><input id="em_to" placeholder="e.g. Sarah"></div>
+   <div><label for="em_co">Company name (optional)</label><input id="em_co" placeholder="From the job description if blank"></div>
+   <div><label for="em_style">Email style</label><select id="em_style" style="width:auto;padding:8px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px"><option value="E1">E1 · Let’s chat (mission-led)</option><option value="E2">E2 · Question about the role</option><option value="E3">E3 · Connecting about the role</option></select></div>
+  </div>
+  <div class="row"><button id="emgen">Generate outreach email</button></div>
+  <div id="estat" role="status" style="min-height:20px;margin-top:8px;font-size:14px"></div>
+  <textarea id="em" style="min-height:220px" placeholder="Generated email appears here (first line is the subject). You can edit it."></textarea>
+  <div class="row"><button id="emcopy">Copy email</button><button id="emsubj" class="alt">Copy subject</button><button id="emmail" class="alt">Open in email app</button><button id="emtxt" class="alt">Download .txt</button></div>
+ </section>
+ <section class="wide">
+  <h2>7. Wellfound note</h2>
+  <p class="hint">About 100 words, no numbers, no employer names, ending with a call to action. Needs the job description (required) and the resume.</p>
+  <div class="row"><button id="wfgen">Generate Wellfound note</button><span id="wfcount" class="hint"></span></div>
+  <div id="wfstat" role="status" style="min-height:20px;margin-top:8px;font-size:14px"></div>
+  <textarea id="wf" style="min-height:170px" placeholder="Wellfound note appears here. You can edit it."></textarea>
+  <div class="row"><button id="wfcopy" class="alt">Copy note</button></div>
+ </section>
+
+ <section class="wide">
+  <h2>8. Cover letter</h2>
+  <p class="hint">150 to 200 words, written from the job description and the generated resume. Plain text, ready to paste.</p>
+  <div class="row"><button id="clgen">Generate cover letter</button><span id="clcount" class="hint"></span></div>
+  <div id="clstat" role="status" style="min-height:20px;margin-top:8px;font-size:14px"></div>
+  <textarea id="cl" style="min-height:260px" placeholder="Cover letter appears here. You can edit it."></textarea>
+  <div class="row"><button id="clpdf">Download PDF</button><button id="clcopy" class="alt">Copy letter</button><button id="cltxt" class="alt">Download .txt</button></div>
+ </section>
+
+ <section class="wide">
+  <h2>9. Application answers (AI chat)</h2>
+  <p class="hint">Paste a question from a job application. You get a short, human answer based on the resume and the job description (required).</p>
+  <textarea id="chq" style="min-height:90px" placeholder="Paste the application question here"></textarea>
+  <div class="row"><button id="chsend">Get answer</button><button id="chclear" class="alt">Clear chat</button></div>
+  <div id="chstat" role="status" style="min-height:20px;margin-top:8px;font-size:14px"></div>
+  <div id="chat"></div>
+ </section>
+
+ <section class="wide">
+  <h2>10. History and team log</h2>
+  <div class="fmt">
+   <div><label for="lg_name">Your name</label><input id="lg_name" placeholder="e.g. Ali"></div>
+   <div><label for="lg_url">Google Sheet log URL (optional)</label><input id="lg_url" placeholder="https://script.google.com/macros/s/.../exec"></div>
+   <div><label for="lg_pw">Log password (optional)</label><input id="lg_pw" type="password" placeholder="Same as in the script" autocomplete="off"></div>
+  </div>
+  <div class="row"><button id="lg_test" class="alt">Send test row</button></div>
+  <p class="hint">When a log URL is set, each lead gets one row in your Google Sheet: candidate, time, team member, profile, company, a link to the resume PDF, the final resume text and the outreach email. Downloaded resume PDFs are saved in the Google Drive of whoever owns the script. Make sure your team knows this, and keep the Sheet and Drive folder private.</p>
+  <h2 style="margin-top:18px">History on this computer</h2>
+  <div class="row"><input id="h_q" placeholder="Search by candidate, job or type" style="max-width:320px"><button id="h_csv" class="alt">Download history (CSV)</button><button id="h_clear" class="alt">Clear all</button><span id="h_msg" class="hint"></span></div>
+  <div id="h_list"></div>
+ </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let jdTech=null;
+const jdKey=()=>{const v=$("jd").value.trim();return v.slice(0,300)+"|"+v.length};
+const STOP=new Set("a about above after again all also am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers him his how i if in into is it its just may me more most must my no nor not of off on once only or other our out over own same she should so some such than that the their them then there these they this those through to too under until up us very was we were what when where which while who whom why will with would you your youll well work works working experience team ability strong role job position candidate looking join including etc new need needs able across within years year plus using use used preferred required requirements responsibilities qualifications skills skill good great best help make get related relevant based".split(" "));
+"data business support customers customer client clients company teams ensure provide providing responsible knowledge understanding excellent communication written verbal environment opportunity benefits salary equal employer apply applicants successful ideal high level highly proven demonstrated familiarity solid deep ownership collaborate collaborating collaboration drive driven impact fast paced day days per".split(" ").forEach(w=>STOP.add(w));
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function status(m,err){const s=$("status");s.textContent=m;s.className=err?"err":""}
+
+/* ---------- keyword match ---------- */
+const sel=new Set();
+const TOK=/[A-Za-z][A-Za-z0-9+#.\/\-]*/g;
+const stem=w=>w.toLowerCase().replace(/[.\-\/]/g,"").replace(/js$/,"").replace(/(ing|ed|es|s)$/,"");
+function keywords(jd){
+ const toks=(jd.match(TOK)||[]).map(t=>t.replace(/[.\-\/]+$/,"")).filter(t=>t.length>1);
+ const c={},tech={};
+ toks.forEach(t=>{const l=t.toLowerCase();if(STOP.has(l))return;c[l]=(c[l]||0)+1;
+  if((/^[A-Z0-9+#]{2,6}$/.test(t)&&/[A-Z]/.test(t))||/[+#.\/]/.test(t.slice(1))||/[a-z][A-Z]/.test(t))tech[l]=1});
+ for(let i=0;i<toks.length-1;i++){const a=toks[i].toLowerCase(),b=toks[i+1].toLowerCase();if(STOP.has(a)||STOP.has(b))continue;const k=a+" "+b;c[k]=(c[k]||0)+1}
+ const sc=k=>c[k]*(k.includes(" ")?1.5:1)+(tech[k]?3:0);
+ return Object.keys(c).filter(k=>c[k]>=2||tech[k]).sort((a,b)=>sc(b)-sc(a)).slice(0,35);
+}
+function matches(k,set,tl){
+ const parts=k.split(" ");
+ if(parts.length>1&&tl.includes(k))return true;
+ return parts.every(p=>set.has(stem(p)));
+}
+function chips(id,list,cls){$(id).innerHTML=list.map(k=>`<span class="chip ${cls}">${esc(k)}</span>`).join("")||"<span class='hint'>none</span>"}
+function check(){
+ const jd=$("jd").value.trim();
+ if(!jd){status("Paste a job description first.",1);return}
+ const text=$("out").value.trim()||$("me").value,kws=(jdTech&&jdTech.key===jdKey()&&jdTech.all.length)?jdTech.all:keywords(jd);
+ if(!kws.length){status("Not enough text in the job description to find keywords.",1);return}
+ const set=new Set((text.match(TOK)||[]).map(stem)),tl=text.toLowerCase();
+ const hit=kws.filter(k=>matches(k,set,tl)),miss=kws.filter(k=>!matches(k,set,tl));
+ [...sel].forEach(k=>{if(!miss.includes(k))sel.delete(k)});
+ $("score").textContent=Math.round(hit.length/kws.length*100)+"%";
+ $("scoreHint").textContent=hit.length+" of "+kws.length+" job keywords found in "+($("out").value.trim()?"the generated resume":"the candidate details")+".";
+ chips("found",hit,"");
+ $("missing").innerHTML=miss.map(k=>`<button type="button" class="chip miss pick${sel.has(k)?" on":""}" data-k="${esc(k)}">${esc(k)}</button>`).join("")||"<span class='hint'>none</span>";
+ status("");
+}
+function addConfirmed(){
+ const list=[...sel];
+ if(!list.length){status("Click the missing keywords the candidate really has, then press this button.",1);return}
+ const L=$("out").value.split("\n");
+ if(!L.join("").trim()){status("Generate or paste a resume first.",1);return}
+ const isH=l=>/^##\s/.test(l.trim());
+ const s0=L.findIndex(l=>isH(l)&&/SKILL/i.test(l));
+ if(s0<0){const e=L.findIndex(l=>isH(l)&&/EXPERIENCE/i.test(l));L.splice(e<0?L.length:e,0,"## TECHNICAL SKILLS","Additional Skills: "+list.join(", "),"")}
+ else{
+  let e=L.findIndex((l,i)=>i>s0&&isH(l));if(e<0)e=L.length;
+  const ai=L.findIndex((l,i)=>i>s0&&i<e&&/^Additional Skills:/i.test(l.trim()));
+  if(ai>=0)L[ai]=L[ai].replace(/\s*$/,"")+", "+list.join(", ");
+  else{while(e>s0+1&&!L[e-1].trim())e--;L.splice(e,0,"Additional Skills: "+list.join(", "))}
+ }
+ $("out").value=L.join("\n");sel.clear();check();doRefresh();status("Added "+list.length+" confirmed keyword(s) to the skills section.");
+}
+
+/* ---------- parse resume text into blocks ---------- */
+function parse(t){
+ const L=t.replace(/\*\*/g,"").split("\n").map(s=>s.trim()).filter(Boolean),out=[];
+ let i=0,sec="",sub=false;const pre=[];
+ while(i<L.length&&!L[i].startsWith("##"))pre.push(L[i++]);
+ if(pre[0])out.push({t:"name",x:pre[0]});
+ const rest=pre.slice(1);
+ if(rest[0]&&!/@|\||linkedin|github|http|\d{3}/i.test(rest[0]))out.push({t:"title",x:rest.shift()});
+ rest.forEach(x=>out.push({t:"contact",x}));
+ for(;i<L.length;i++){
+  const l=L[i];
+  if(l.startsWith("###")){const p=l.replace(/^#+\s*/,"").split("|");out.push({t:"h3",l:p[0].trim(),r:p.slice(1).join("|").trim()});sub=/EXPERIENCE/.test(sec)}
+  else if(l.startsWith("##")){sec=l.replace(/^#+\s*/,"").toUpperCase();out.push({t:"h2",x:sec});sub=false}
+  else if(/^[-*•]\s+/.test(l)){out.push({t:"bullet",x:l.replace(/^[-*•]\s+/,"")});sub=false}
+  else if(sub){out.push({t:"sub",x:l});sub=false}
+  else if(/^tech(nologies|nical stack)?:/i.test(l))out.push({t:"tech",x:l});
+  else if(/SKILL/.test(sec)&&/^[^:]{2,45}:\s*\S/.test(l)){const k=l.indexOf(":");out.push({t:"kv",k:l.slice(0,k).trim(),v:l.slice(k+1).trim()})}
+  else out.push({t:"para",x:l});
+ }
+ return out;
+}
+
+/* ---------- fallback HTML preview (only if PDF library missing) ---------- */
+function renderHTML(){
+ const B=parse($("out").value);let h="",ul=false;const close=()=>{if(ul){h+="</ul>";ul=false}};
+ for(const b of B){
+  if(b.t!=="bullet")close();
+  if(b.t==="name")h+=`<p class="nm">${esc(b.x)}</p>`;
+  else if(b.t==="h2")h+=`<div class="s">${esc(b.x)}</div>`;
+  else if(b.t==="h3")h+=`<div class="h3"><div>${esc(b.l)}</div><span>${esc(b.r)}</span></div>`;
+  else if(b.t==="kv")h+=`<p><b>${esc(b.k)}:</b> ${esc(b.v)}</p>`;
+  else if(b.t==="bullet"){if(!ul){h+="<ul>";ul=true}h+=`<li>${esc(b.x)}</li>`}
+  else h+=`<p>${esc(b.x)}</p>`;
+ }
+ close();$("preview").innerHTML=h;
+}
+
+/* ---------- layout options ---------- */
+const DEF={fs:10,lh:1.25,m:42,tb:46,sg:12};
+const ids=["fs","lh","m","tb","sg"];
+function getOpts(){const o={};ids.forEach(k=>{const v=parseFloat($("o_"+k).value);o[k]=isFinite(v)?v:DEF[k]});o.tpl=$("o_tpl")?$("o_tpl").value:"1";return o}
+function setOpts(o){ids.forEach(k=>$("o_"+k).value=o[k]);try{localStorage.setItem("fmt",JSON.stringify(o))}catch(e){}}
+
+/* ---------- build the PDF (real selectable text) ---------- */
+/* ---------- Template 3: chips and experience bars (attached design) ---------- */
+function build3(o,B){
+ const d=new window.jspdf.jsPDF({unit:"pt",format:"letter"});
+ const fs=o.fs,LH=fs*o.lh,M=o.m,TB=o.tb,W=612-2*M,BOT=792-TB;let y=TB;
+ const INK=[17,17,17],SL=[91,107,140],RULE=[217,221,229],CHIPF=[238,241,251],CHIPB=[201,211,240],BAR=[208,212,220];
+ const cl=s=>s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[—―]/g,"-").replace(/[^\x20-\x7E\u2013\u00B7]/g,"");
+ const font=(st,sz)=>{d.setFont("helvetica",st);d.setFontSize(sz)};
+ const col=c=>d.setTextColor(c[0],c[1],c[2]);
+ let X0=0,rule=null;
+ const closeRule=ye=>{if(rule!==null&&ye>rule){d.setDrawColor(BAR[0],BAR[1],BAR[2]);d.setLineWidth(1.4);d.line(M+2,rule,M+2,ye)}};
+ const newPage=()=>{if(y>TB+1){closeRule(y);d.addPage();y=TB;if(rule!==null)rule=TB}};
+ const ens=h=>{if(y+h>BOT)newPage()};
+ const wrap=(s,w1,w2)=>{const ls=[];let cur="",w=w1;for(const x of s.split(" ")){const tr=cur?cur+" "+x:x;if(d.getTextWidth(tr)>w&&cur){ls.push(cur);cur=x;w=w2}else cur=tr}if(cur)ls.push(cur);return ls};
+ const place=(ls,draw)=>{const space=Math.floor((BOT-y)/LH);if(ls.length>space&&(space<2||ls.length-space<2))newPage();ls.forEach((ln,j)=>{ens(LH);draw(ln,j);y+=LH})};
+ const base=sz=>y+sz*0.85;
+ const chips=(items,size)=>{
+  const seen=new Set(),list=items.filter(t=>{const k=t.toLowerCase();if(seen.has(k))return false;seen.add(k);return true});
+  font("normal",size);const ph=size+7,px=6,gap=5;let x=M;ens(ph);
+  list.forEach(t=>{
+   const tw=d.getTextWidth(t)+2*px;
+   if(x+tw>M+W&&x>M){x=M;y+=ph+gap;ens(ph)}
+   d.setFillColor(CHIPF[0],CHIPF[1],CHIPF[2]);d.setDrawColor(CHIPB[0],CHIPB[1],CHIPB[2]);d.setLineWidth(.6);
+   d.roundedRect(x,y,tw,ph,3.5,3.5,"FD");col(INK);d.text(t,x+px,y+ph/2+size*0.34);x+=tw+gap;
+  });
+  y+=ph+gap;
+ };
+ const nameB=B.find(b=>b.t==="name"),titleB=B.find(b=>b.t==="title");
+ const contacts=[].concat(...B.filter(b=>b.t==="contact").map(b=>b.x.split("|").map(x=>x.trim()).filter(Boolean)));
+ d.setTextColor(0);
+ if(nameB){const s=fs*2.4;font("bold",s);col(INK);ens(s*1.4);d.text(cl(nameB.x),M,base(s));y+=s*1.2}
+ if(titleB){const s=fs+2;font("bold",s);col(SL);ens(s*1.5);d.text(cl(titleB.x),M,base(s));y+=s*1.35}
+ y+=2;d.setDrawColor(RULE[0],RULE[1],RULE[2]);d.setLineWidth(1.2);d.line(M,y,M+W,y);y+=9;
+ if(contacts.length){const s=fs-0.5;font("normal",s);col(SL);place(wrap(cl(contacts.join("  \u00B7  ")),W,W),ln=>d.text(ln,M,base(s)))}
+ const rest=B.filter(b=>!["name","title","contact"].includes(b.t));
+ for(let i=0;i<rest.length;i++){
+  const b=rest[i];
+  if(b.t==="h2"){
+   closeRule(y);rule=null;X0=0;ens(o.sg+LH*4);y+=o.sg+4;
+   const s=fs-1.5,nm=b.x.replace(/^TECHNICAL SKILLS$/i,"SKILLS").replace(/^PROFESSIONAL EXPERIENCE$/i,"EXPERIENCE");
+   font("bold",s);col(SL);if(d.setCharSpace)d.setCharSpace(0.8);d.text(cl(nm),M,base(s));if(d.setCharSpace)d.setCharSpace(0);y+=s+7;col(INK);
+  }else if(b.t==="h3"){
+   const nx=rest[i+1];
+   if(nx&&nx.t==="sub"){
+    closeRule(y);ens(LH*3.6);y+=o.sg*0.5;rule=y;X0=14;
+    font("bold",fs+1);col(INK);d.text(cl(b.l+" \u00B7 "+nx.x),M+X0,base(fs+1));
+    if(b.r){font("normal",fs-1);col(SL);d.text(cl(b.r),M+W,base(fs+1),{align:"right"})}
+    y+=LH+3;i++;col(INK);
+   }else{
+    closeRule(y);rule=null;X0=0;ens(LH*3.6);y+=o.sg*0.4;
+    font("bold",fs+0.5);col(INK);d.text(cl(b.l),M,base(fs));
+    if(b.r){font("normal",fs-1);col(SL);d.text(cl(b.r),M+W,base(fs),{align:"right"})}
+    y+=LH;col(INK);
+   }
+  }else if(b.t==="bullet"){
+   font("normal",fs);col(INK);
+   place(wrap(cl(b.x),W-14-X0,W-14-X0),(ln,j)=>{if(j===0){d.setFillColor(17,17,17);d.circle(M+X0+4,base(fs)-fs*0.3,1.3,"F")}d.text(ln,M+X0+14,base(fs))});y+=1.5;
+  }else if(b.t==="kv"){
+   const items=[];let j=i;
+   while(j<rest.length&&rest[j].t==="kv"){rest[j].v.split(",").forEach(x=>{const t=cl(x.trim());if(t)items.push(t)});j++}
+   i=j-1;chips(items,fs-0.75);y+=2;
+  }else if(b.t==="tech"){
+   chips(b.x.replace(/^tech(nologies|nical stack)?:\s*/i,"").split(",").map(x=>cl(x.trim())).filter(Boolean),fs-1.25);
+  }else{
+   font("normal",fs);col(INK);place(wrap(cl(b.x),W-X0,W-X0),ln=>d.text(ln,M+X0,base(fs)));y+=2;
+  }
+ }
+ closeRule(y);
+ return{doc:d,pages:d.getNumberOfPages(),fill:Math.max(0,Math.min(1,(y-TB)/(BOT-TB))),name:(B[0].t==="name"?B[0].x:"Resume")};
+}
+
+function build(o){
+ const T2=o.tpl==="2";
+ const B=parse($("out").value);if(!B.length)return null;
+ if(o.tpl==="3")return build3(o,B);
+ if(T2){for(let i=0;i<B.length-1;i++){if(B[i].t==="h3"&&B[i+1].t==="sub"){const t0=B[i].l;B[i].l=B[i+1].x;B[i+1].x=t0}}}
+ const d=new window.jspdf.jsPDF({unit:"pt",format:"letter"});
+ const fs=o.fs,LH=fs*o.lh,M=o.m,TB=o.tb,W=612-2*M,BOT=792-TB;let y=TB;
+ const cl=s=>s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[—―]/g,"-").replace(/[^\x20-\x7E\u2013\u00B7]/g,"");
+ const font=(st,sz)=>{d.setFont("helvetica",st);d.setFontSize(sz)};
+ const newPage=()=>{if(y>TB+1){d.addPage();y=TB}};
+ const ens=h=>{if(y+h>BOT)newPage()};
+ const wrap=(s,w1,w2)=>{const ls=[];let cur="",w=w1;for(const x of s.split(" ")){const tr=cur?cur+" "+x:x;if(d.getTextWidth(tr)>w&&cur){ls.push(cur);cur=x;w=w2}else cur=tr}if(cur)ls.push(cur);return ls};
+ /* keep at least 2 lines of a paragraph together at the top or bottom of a page */
+ const place=(ls,draw)=>{
+  const space=Math.floor((BOT-y)/LH);
+  if(ls.length>space&&(space<2||ls.length-space<2))newPage();
+  ls.forEach((ln,j)=>{ens(LH);draw(ln,j);y+=LH});
+ };
+ const base=sz=>y+sz*0.85;
+ d.setTextColor(0);
+ for(const b of B){
+  if(b.t==="name"){const s=fs*2;font("bold",s);ens(s*1.3);d.text(cl(b.x).toUpperCase(),T2?M+W/2:M,base(s),T2?{align:"center"}:{});y+=s*1.2}
+  else if(b.t==="title"){const s=fs+1;font("normal",s);ens(s*1.3);d.text(cl(b.x),T2?M+W/2:M,base(s),T2?{align:"center"}:{});y+=s*1.25}
+  else if(b.t==="contact"){const s=fs-0.5;font("normal",s);ens(s*1.4);d.text(cl(b.x),T2?M+W/2:M,base(s),T2?{align:"center"}:{});y+=s*1.3}
+  else if(b.t==="h2"){ens(o.sg+LH*4);y+=o.sg;const s=fs+1;font("bold",s);if(T2&&d.setCharSpace)d.setCharSpace(0.9);d.text(cl(b.x),M,base(s));if(d.setCharSpace)d.setCharSpace(0);y+=s+3;d.setLineWidth(T2?.5:.9);d.line(M,y,M+W,y);y+=fs*0.9}
+  else if(b.t==="h3"){ens(LH*3.4);y+=3;font("bold",fs+0.5);d.text(cl(b.l),M,base(fs));if(b.r){font("normal",fs-0.5);d.text(cl(b.r),M+W,base(fs),{align:"right"})}y+=LH}
+  else if(b.t==="sub"||b.t==="tech"){font("italic",fs);place(wrap(cl(b.x),W,W),(ln)=>d.text(ln,M,base(fs)));y+=1}
+  else if(b.t==="bullet"){font("normal",fs);place(wrap(cl(b.x),W-14,W-14),(ln,j)=>{if(j===0)d.circle(M+4,base(fs)-fs*0.3,1.3,"F");d.text(ln,M+14,base(fs))});y+=1.5}
+  else if(b.t==="kv"){
+   font("bold",fs);const k=cl(b.k)+": ",pw=d.getTextWidth(k);font("normal",fs);
+   const ls=wrap(cl(b.v),W-pw,W);
+   place(ls,(ln,j)=>{if(j===0){font("bold",fs);d.text(k,M,base(fs));font("normal",fs)}d.text(ln,j===0?M+pw:M,base(fs))});y+=1.5}
+  else{font("normal",fs);place(wrap(cl(b.x),W,W),(ln)=>d.text(ln,M,base(fs)));y+=2}
+ }
+ const pages=d.getNumberOfPages();
+ return{doc:d,pages,fill:Math.max(0,Math.min(1,(y-TB)/(BOT-TB))),name:(B[0].t==="name"?B[0].x:"Resume")};
+}
+
+/* ---------- live preview ---------- */
+let lastUrl="",tm=0;
+function refresh(){
+ clearTimeout(tm);tm=setTimeout(doRefresh,350);
+}
+function doRefresh(){
+ const frame=$("pdfview"),html=$("preview");
+ if(!$("out").value.trim()){frame.style.display="none";html.style.display="none";$("badge").textContent="";return}
+ if(!window.jspdf){html.style.display="block";renderHTML();$("badge").textContent="PDF library not loaded (needs internet). Preview is approximate.";return}
+ try{
+  const r=build(getOpts());if(!r)return;
+  if(lastUrl)URL.revokeObjectURL(lastUrl);
+  lastUrl=URL.createObjectURL(r.doc.output("blob"));
+  frame.src=lastUrl+"#toolbar=0&navpanes=0";frame.style.display="block";
+  $("badge").textContent=r.pages+(r.pages===1?" page":" pages")+(r.pages>1?" · last page "+Math.round(r.fill*100)+"% full":"");
+ }catch(e){$("badge").textContent="Preview error: "+e.message}
+}
+function downloadPDF(){
+ if(!window.jspdf){status("PDF library did not load. Check your internet connection, or press Ctrl+P and choose Save as PDF.",1);return}
+ const r=build(getOpts());if(!r){status("Generate or paste a resume first.",1);return}
+ const nm=r.name.replace(/[^\w\- ]+/g,"").trim()||"Resume";
+ r.doc.save(nm+" - Resume.pdf");status("PDF downloaded.");let b64="";try{b64=r.doc.output("datauristring").split("base64,")[1]||""}catch(err){}
+ if(!b64&&$("lg_url").value.trim())pmsg("The PDF downloaded, but it could not be prepared for the Sheet upload.",1);
+ logEvent("pdf",b64,nm+" - Resume.pdf");
+}
+function autoFit(){
+ if(!window.jspdf){status("PDF library not loaded. Check your internet connection.",1);return}
+ const o=getOpts();let r=build(o);if(!r){status("Generate or paste a resume first.",1);return}
+ const mode=$("fitTo").value;let target;
+ if(mode==="auto"){
+  if(r.pages===1){status("Already one page.");return}
+  if(r.fill>=0.5){status("The last page is "+Math.round(r.fill*100)+"% full, so it looks fine as it is. To force a shorter resume, choose “1 page” or “2 pages” in Fit to.");return}
+  target=r.pages-1;
+ }else target=+mode;
+ if(r.pages<=target){status("Already fits in "+r.pages+(r.pages===1?" page.":" pages."));return}
+ const t={...o};
+ const step=()=>{
+  if(t.sg>6){t.sg-=1;return 1}
+  if(t.lh>1.12){t.lh=+(t.lh-.02).toFixed(2);return 1}
+  if(t.tb>30){t.tb-=2;return 1}
+  if(t.m>28){t.m-=2;return 1}
+  if(t.fs>8.75){t.fs=+(t.fs-.25).toFixed(2);return 1}
+  return 0};
+ let ok=false;
+ for(let n=0;n<120;n++){if(!step())break;r=build(t);if(r.pages<=target){ok=true;break}}
+ if(ok){setOpts(t);doRefresh();status("Fitted to "+r.pages+(r.pages===1?" page":" pages")+" (font "+t.fs+" pt).")}
+ else status("It still needs "+r.pages+" pages at the smallest readable settings. Remove a few bullets, shorten the summary, or keep "+r.pages+" pages.",1);
+}
+
+/* ---------- Gemini ---------- */
+const API="https://generativelanguage.googleapis.com/v1beta/";
+async function findModels(){
+ const key=$("key").value.trim();if(!key){status("Paste your API key first.",1);return}
+ status("Looking up models…");
+ try{
+  const r=await fetch(API+"models?pageSize=200",{headers:{"x-goog-api-key":key}});
+  const d=await r.json();if(!r.ok)throw new Error(d.error&&d.error.message||("HTTP "+r.status));
+  const names=(d.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/",""));
+  $("models").innerHTML=names.map(n=>`<option value="${esc(n)}">`).join("");
+  const lite=names.filter(n=>/flash-lite/.test(n)&&!/preview|exp|tts|image|live|audio/.test(n)).sort().reverse()[0]||names.filter(n=>/flash-lite/.test(n)).sort().reverse()[0];
+  if(lite){$("model").value=lite;status("Using "+lite+". Other models are in the Model dropdown.")}else status("No Flash-Lite model found. Pick one from the Model list.",1);
+ }catch(e){status("Could not load models: "+e.message,1)}
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* ---------- tailored resume pipeline: analyse JD, rewrite, validate, repair ---------- */
+function parseJSON(t){
+ t=String(t).replace(/```json|```/gi,"").trim();
+ try{return JSON.parse(t)}catch(e){}
+ const a=t.indexOf("{"),b=t.lastIndexOf("}");
+ if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+ throw new Error("The model did not return valid data. Please try again.");
+}
+const arr=v=>Array.isArray(v)?v.map(x=>String(x).trim()).filter(Boolean):(typeof v==="string"&&v.trim()?v.split(/[,;]/).map(x=>x.trim()).filter(Boolean):[]);
+const nrm=s=>stem(String(s).replace(/\s+/g,""));
+const jtok=s=>new Set(String(s).toLowerCase().match(/[a-z0-9+#]+/g)||[]);
+function overlap(a,b){const A=jtok(a),B=jtok(b);if(!A.size||!B.size)return 0;let n=0;A.forEach(x=>{if(B.has(x))n++});return n/Math.min(A.size,B.size)}
+function hasTerm(text,terms){const set=new Set((String(text).match(TOK)||[]).map(stem)),tl=String(text).toLowerCase();return terms.some(t=>matches(String(t).toLowerCase(),set,tl))}
+
+function analysisPrompt(jd){return `Read the job description and return one JSON object with exactly these keys:
+{"title": the exact job title as written in the job description,
+ "company": the hiring company's name, or "" if it is not stated,
+ "must": array of every technology, programming language, framework, library, database, cloud platform, tool and technical methodology the job description requires or clearly needs,
+ "nice": array of those it lists as preferred or a plus,
+ "responsibilities": array of the 5 to 8 most important responsibilities or requirements, each as a short phrase}
+Use the job description's exact wording and spelling for every item. Return only the JSON.
+
+JOB DESCRIPTION:
+${jd}`}
+
+function tailorPrompt(an,me,conf){return `You are an expert ATS resume writer. Using ONLY the candidate details, write a resume tailored to the job analysis below. Return it as JSON.
+
+JOB ANALYSIS:
+${JSON.stringify({title:an.title,must:an.must,nice:an.nice,responsibilities:an.responsibilities})}
+
+CANDIDATE DETAILS:
+${me}
+${conf?"\nThe candidate also confirmed they have these skills: "+conf+"\n":""}
+Return one JSON object with exactly these keys:
+{"name": string,
+ "contact": [string, string],  // first: "email | phone | City, State"; second: "LinkedIn | GitHub | other links". Leave out anything not provided.
+ "summary": string,
+ "candidate_has": [string],  // items from the job analysis (must and nice) that the candidate has or has a direct equivalent for, written in the job's wording
+ "skills": [{"category": string, "items": [string]}],
+ "experience": [{"title": string, "company": string, "dates": string, "location": string, "bullets": [string]}],  // newest first, every role in the details; dates like "Mar 2022 - Present"
+ "education": [string],
+ "projects": [{"name": string, "url": string, "description": string, "tech": [string]}]}
+
+RULES
+1. Facts only. Use only what the candidate details say. Never invent employers, titles, dates, degrees, links, numbers, projects, tools or skills.
+2. Rewrite every bullet. Do NOT copy a bullet from the candidate details. For each real bullet you keep, keep its facts, numbers and technologies, but change the sentence so it speaks to the job: start with an action verb that matches the job's responsibilities, use the job's wording for equivalent technologies and tasks, and change the structure. You may merge two bullets into one.
+   Example. Original: "Built Node.js REST APIs and MySQL data models that translated product requirements into maintainable services." Job needs: REST APIs, API design, Node.js. Rewritten: "Designed and shipped Node.js REST APIs on MySQL data models, turning product requirements into maintainable service contracts."
+3. Relevance. Keep only bullets, skills and projects that help with this job and drop the rest. Every bullet must mention at least one job technology that the original bullet supports, or one of the job's responsibilities in the job's wording. Put the bullet that best matches the job's most important responsibility first in each role.
+4. Bullet counts: 4 to 5 bullets for each of the two most recent roles, 2 to 3 for older roles. Use fewer when the candidate has fewer relevant facts.
+5. Skills: only technologies, languages, frameworks, libraries, databases, cloud platforms, tools and technical methodologies that the job asks for AND the candidate has (or a direct equivalent, written in the job's wording). No soft skills, no sentences, nothing the job does not ask for. Group them into 3 to 6 categories.
+6. Summary: 3 to 4 sentences, no first-person pronouns. The first sentence names the job title and the candidate's years of experience (only if the details give them), then the job's core technologies the candidate has.
+7. Projects: include only projects that use job technologies, with 2 sentences about the parts that match the job. "tech" lists only job-relevant technologies the project used.
+8. No filler or vague adjectives (for example "passionate", "dynamic", "results-driven") and no em dashes.
+Return only the JSON.`}
+
+function repairPrompt(an,me,items){return `These resume bullets were not written for the job (they are copied from the candidate's details or do not mention anything the job asks for). Rewrite each one so it speaks to the job.
+
+Return one JSON object: {"bullets":[{"id": number, "text": string}]}
+
+For each bullet:
+- Keep the same facts, numbers and technologies that the candidate really used (see the candidate details). Never add anything new.
+- Reword it fully. Use a different sentence structure and the job's vocabulary, and name at least one of the job's technologies that the bullet truly supports, or one of the job's responsibilities.
+- If the bullet cannot honestly support any job requirement, return an empty string as its text.
+
+JOB: ${JSON.stringify({title:an.title,must:an.must,nice:an.nice,responsibilities:an.responsibilities})}
+
+CANDIDATE DETAILS:
+${me}
+
+BULLETS TO REWRITE:
+${JSON.stringify(items)}
+Return only the JSON.`}
+
+const SOFT=/(communicat|leadership|mentor|collaborat|stakeholder|teamwork|team player|problem[- ]?solving|time management|adaptab|critical thinking|ownership|remote|interpersonal|roadmap|alignment|agile ?\/? ?scrum)/i;
+function filterSkills(skills,has,conf,terms){
+ const hasN=new Set([...has,...conf,...terms].map(nrm)),ord=terms.map(nrm);
+ const rank=x=>{const i=ord.indexOf(nrm(x));return i<0?999:i};
+ const seen=new Set(),out=[];
+ (Array.isArray(skills)?skills:[]).forEach(c=>{
+  const items=arr(c&&c.items).filter(it=>!SOFT.test(it)&&hasN.has(nrm(it))).filter(it=>{const k=nrm(it);if(seen.has(k))return false;seen.add(k);return true});
+  items.sort((a,b)=>rank(a)-rank(b));
+  if(items.length)out.push({category:String(c.category||"Technologies").trim()||"Technologies",items});
+ });
+ out.sort((a,b)=>Math.min(...a.items.map(rank))-Math.min(...b.items.map(rank)));
+ return out;
+}
+
+async function assemble(an,tj,me,jd,conf,rename,ask,say){
+ const must=arr(an.must),nice=arr(an.nice),terms=[...new Set([...must,...nice])],confA=arr(conf);
+ const j={name:String(tj.name||"").trim(),title:String(an.title||tj.title||"").trim(),contact:arr(tj.contact),summary:String(tj.summary||"").trim()};
+ j.experience=(Array.isArray(tj.experience)?tj.experience:[]).map(r=>({title:String(r.title||"").trim(),company:String(r.company||"").trim(),dates:String(r.dates||"").trim(),location:String(r.location||"").trim(),bullets:arr(r.bullets)}));
+ if(rename&&j.title&&j.experience[0])j.experience[0].title=j.title;
+ const origs=me.split("\n").map(x=>x.replace(/^[-*•·\s]+/,"").trim()).filter(x=>x.length>35);
+ const bad=[];
+ j.experience.forEach((r,ri)=>r.bullets.forEach((b,bi)=>{
+  const copied=origs.some(o=>overlap(b,o)>0.8),off=terms.length>0&&!hasTerm(b,terms);
+  if(copied||off)bad.push({ri,bi,role:r.title+" at "+r.company,draft:b});
+ }));
+ if(bad.length&&terms.length){
+  say("Step 3 of 3: rewriting "+bad.length+" bullet"+(bad.length>1?"s":"")+" so they match the job…");
+  try{
+   const rr=await ask(repairPrompt(an,me,bad.map((x,i)=>({id:i,role:x.role,bullet:x.draft}))));
+   (Array.isArray(rr.bullets)?rr.bullets:[]).forEach(x=>{const t=bad[+x.id];if(t)j.experience[t.ri].bullets[t.bi]=String(x.text||"").trim()});
+  }catch(e){}
+ }
+ j.experience.forEach(r=>{r.bullets=r.bullets.filter(Boolean)});
+ const has=[...new Set([...arr(tj.candidate_has),...terms.filter(t=>hasTerm(me,[t]))])];
+ j.skills=filterSkills(tj.skills,has,confA,terms);
+ const present=new Set(j.skills.flatMap(c=>c.items.map(nrm)));
+ const miss=[...has,...confA].filter((x,i,a)=>!present.has(nrm(x))&&a.findIndex(y=>nrm(y)===nrm(x))===i);
+ if(miss.length){if(j.skills.length)j.skills[j.skills.length-1].items.push(...miss);else j.skills.push({category:"Technologies",items:miss})}
+ j.education=arr(tj.education);
+ j.projects=(Array.isArray(tj.projects)?tj.projects:[]).map(p=>({name:String(p.name||"").trim(),url:String(p.url||"").trim(),description:String(p.description||"").trim(),tech:arr(p.tech)}))
+  .filter(p=>p.name&&(terms.length===0||hasTerm(p.name+" "+p.description+" "+p.tech.join(" "),terms)));
+ return{j,text:toText(j),must,nice,terms,has};
+}
+function toText(j){
+ const L=[j.name,j.title];
+ j.contact.forEach(c=>L.push(c));
+ L.push("","## SUMMARY",j.summary,"","## TECHNICAL SKILLS");
+ j.skills.forEach(c=>L.push(c.category+": "+c.items.join(", ")));
+ L.push("","## PROFESSIONAL EXPERIENCE");
+ j.experience.forEach(r=>{
+  L.push("### "+r.title+" | "+[r.dates,r.location].filter(Boolean).join(" · "));
+  L.push(r.company);r.bullets.forEach(b=>L.push("- "+b));L.push("");
+ });
+ if(j.education.length){L.push("## EDUCATION");j.education.forEach(e=>L.push(e));L.push("")}
+ if(j.projects.length){
+  L.push("## PROJECTS");
+  j.projects.forEach(p=>{L.push("### "+p.name+(p.url?" | "+p.url:""));if(p.description)L.push(p.description);if(p.tech.length)L.push("Tech: "+p.tech.join(", "))});
+ }
+ return L.join("\n").replace(/\s*[—–]\s*/g,", ").replace(/\n{3,}/g,"\n\n").trim();
+}
+
+async function generate(){
+ const me=$("me").value.trim(),key=$("key").value.trim(),model=$("model").value.trim();
+ if(!needJD()){status("Paste the job description first. It is required every time.",1);return}
+ if(!me){status("Fill in the candidate details first, then lock them.",1);return}
+ if(!key){status("Add your free Gemini API key first.",1);return}
+ if(!model){status("Enter a model name, or click “Find models for my key”.",1);return}
+ try{localStorage.setItem("gkey",key);localStorage.setItem("gmodel",model)}catch(e){}
+ const jd=$("jd").value.trim(),rename=$("o_role").checked,conf=[...sel].join(", ");
+ const ask=(p,t)=>callGemini(p,m=>status(m),{json:1,t:t==null?0.3:t}).then(parseJSON);
+ $("gen").disabled=true;
+ try{
+  status("Step 1 of 3: reading the job description…");
+  const an=await ask(analysisPrompt(jd),0.1);
+  if(!an||!String(an.title||"").trim())throw new Error("Could not read a job title from the job description. Check that you pasted the full posting.");
+  status("Step 2 of 3: writing the tailored resume…");
+  const tj=await ask(tailorPrompt(an,me,conf));
+  const r=await assemble(an,tj,me,jd,conf,rename,ask,m=>status(m));
+  if(!r.j.experience.length)throw new Error("The model returned no work experience. Check the candidate details and try again.");
+  jdTech={key:jdKey(),must:r.must,nice:r.nice,all:r.terms};
+  $("lead_job").value=r.j.title;
+  const co=String(an.company||"").trim();$("lead_co").value=/^(none|n\/a|not stated)$/i.test(co)?"":co;
+  $("out").value=r.text;sel.clear();doRefresh();check();logEvent("resume");
+  status("Done. Read every line, fix anything inaccurate, then adjust the layout and download.");
+ }catch(e){status("Could not generate: "+e.message,1)}
+ $("gen").disabled=false;
+}
+
+/* ---------- split the AI answer, enforce the JD title, make sure skills are present ---------- */
+function splitGen(t){
+ let an="",res=t;
+ const m=t.match(/={2,}\s*RESUME\s*={2,}/i);
+ if(m){an=t.slice(0,m.index);res=t.slice(m.index+m[0].length)}
+ else{res=t.replace(/^\s*={2,}\s*JD ANALYSIS\s*={2,}\s*$/im,"").replace(/^\s*(TITLE|COMPANY|MUST_HAVE_TECH|NICE_TO_HAVE_TECH|TOP_RESPONSIBILITIES|CANDIDATE_HAS)\s*:.*$/gim,"");an=t}
+ const g=k=>{const r=an.match(new RegExp("^\\s*"+k+"\\s*:\\s*(.*)$","im"));return r?r[1].trim():""};
+ const list=v=>v.split(/[,;]/).map(x=>x.replace(/^[-*•\s]+/,"").trim()).filter(x=>x&&!/^none$/i.test(x));
+ return{res:res.trim(),title:g("TITLE"),company:g("COMPANY"),must:list(g("MUST_HAVE_TECH")),nice:list(g("NICE_TO_HAVE_TECH")),has:list(g("CANDIDATE_HAS"))};
+}
+function applyTitle(res,title,rename){
+ if(!title)return res;
+ const L=res.split("\n");
+ if(L.length>1){if(!/@|\||linkedin|github|http|\d{3}/i.test(L[1]))L[1]=title;else L.splice(1,0,title)}
+ if(rename){
+  const e=L.findIndex(l=>/^##\s/.test(l.trim())&&/EXPERIENCE/i.test(l));
+  const h=e<0?-1:L.findIndex((l,i)=>i>e&&/^###\s/.test(l.trim()));
+  if(h>=0){const parts=L[h].trim().replace(/^###\s*/,"").split("|");L[h]="### "+title+(parts.length>1?" | "+parts.slice(1).join("|").trim():"")}
+ }
+ return L.join("\n");
+}
+function ensureSkills(res,has){
+ if(!has||!has.length)return res;
+ const L=res.split("\n"),isH=l=>/^##\s/.test(l.trim());
+ const s0=L.findIndex(l=>isH(l)&&/SKILL/i.test(l));if(s0<0)return res;
+ let e=L.findIndex((l,i)=>i>s0&&isH(l));if(e<0)e=L.length;
+ const body=L.slice(s0+1,e).join(" "),set=new Set((body.match(TOK)||[]).map(stem)),tl=body.toLowerCase();
+ const miss=has.filter(k=>!matches(k.toLowerCase(),set,tl));
+ if(!miss.length)return res;
+ let li=-1;for(let i=e-1;i>s0;i--){if(L[i].trim()){li=i;break}}
+ if(li<0)return res;
+ L[li]=L[li].replace(/\s*$/,"")+", "+miss.join(", ");
+ return L.join("\n");
+}
+
+/* ---------- Gemini helper ---------- */
+async function callGemini(prompt,setMsg,opts){
+ const key=$("key").value.trim(),model=$("model").value.trim();
+ if(!key)throw new Error("Add your free Gemini API key first.");
+ if(!model)throw new Error("Enter a model name, or click “Find models for my key”.");
+ let d,r;
+ for(let a=0;a<3;a++){
+  r=await fetch(API+"models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:Object.assign({temperature:(opts&&opts.t!=null)?opts.t:0.5},opts&&opts.json?{responseMimeType:"application/json"}:{})})});
+  d=await r.json();
+  if((r.status===429||r.status===503)&&a<2){setMsg("Busy or at the free limit. Retrying in 15 seconds…");await sleep(15000);setMsg("Generating…");continue}
+  break;
+ }
+ if(!r.ok)throw new Error(d.error&&d.error.message||("HTTP "+r.status));
+ const t=(d.candidates&&d.candidates[0]&&d.candidates[0].content.parts||[]).map(p=>p.text||"").join("").replace(/```[a-z]*\n?|```/g,"").trim();
+ if(!t)throw new Error("The model returned no text. Try again.");
+ return t;
+}
+/* ---------- outreach email ---------- */
+function emsg(m,err){const e=$("estat");e.textContent=m;e.style.color=err?"var(--warn)":"var(--mut)"}
+function splitEmail(){
+ const t=$("em").value.trim(),m=t.match(/^Subject:\s*(.*)\r?\n+([\s\S]*)$/i);
+ return m?{sub:m[1].trim(),body:m[2].trim()}:{sub:"",body:t};
+}
+const EM_STYLES={
+E1:`Subject: Let’s Chat: Frontend Dev | Let’s Redesign Freelance Work
+
+Hi Chris,
+
+Hope you are doing well!
+
+ValereX’s mission to rebuild the freelance stack on-chain resonates deeply with me. I’m a frontend engineer with 6+ years of experience crafting clean, high-performance UIs, especially around wallets, smart contract interactions, and decentralized UX.
+
+I’d love to bring that experience to your team and help shape a seamless, trustless interface for the next era of work.
+
+Let’s connect on call!
+Best`,
+E2:`Subject: Question about Senior Full Stack Developer
+
+Hi Kristen,
+With CoLab’s recent contract expansion with Schaeffler AG, it’s clear that your team is scaling significantly. I’m a Senior Full Stack Software Engineer with over 9 years of experience in developing production SaaS applications, particularly in AWS GovCloud environments. At Gigster, I reduced API latency from 1.84s to 410ms while designing secure, scalable architectures.
+I believe my background in translating complex requirements into maintainable systems aligns well with the needs of your FedRAMP team. Would you be open to a 15-minute call next week to discuss this further?
+
+Thanks,
+Muhammad`,
+E3:`Subject: Connecting about the Senior Full Stack Developer
+
+Hi Sarah,
+
+I noticed CoLab’s recent contract expansion with Schaeffler AG, marking a significant milestone in enhancing design collaboration.
+
+I’m a Senior Full Stack Software Engineer with over 9 years of experience in building secure applications in AWS GovCloud, including expertise in React, TypeScript, and Python. At Gigster, I architected services that reduced API latency from 1.84s to 410ms, which significantly improved user experience.
+
+I’d love to discuss how my background aligns with the Senior Full Stack Software Developer role on your FedRAMP team. Would you be open to a 15-minute call next week?
+
+Thanks,
+Muhammad`};
+async function genEmail(){
+ const res=$("out").value.trim();
+ if(!needJD()){emsg("Paste the job description first. It is required every time.",1);return}
+ if(!res){emsg("Generate or paste the resume first. The email is written from it.",1);return}
+ const rc=$("em_to").value.trim(),co=$("em_co").value.trim()||$("lead_co").value.trim(),st=$("em_style").value,jd=$("jd").value.trim();
+ const prompt=`You write short job outreach emails from a candidate to a recruiter or hiring manager. Write one email for the job below, following the selected design exactly in structure, length, tone and sign-off. The example belongs to a different person: copy its design only, never its content, names or facts.
+
+SELECTED DESIGN (${st}):
+${EM_STYLES[st]}
+
+Rules:
+- Output format: first line "Subject: <subject>", then a blank line, then the email body. Plain text, no markdown, no emojis, no placeholders in square brackets.
+- Greeting: ${rc?"Hi "+rc+",":"Hi there,"}
+- Company details (mission, product, news): use only what the job description says${co?". The company is "+co+".":" (name the company only if the job description names it)."} Never invent company news.
+- Candidate facts, years of experience, achievements and numbers: use only what the resume supports. Do not claim skills that are missing from the resume.
+- Mirror the job's wording for skills the candidate truly has.
+- Sign off like the example, using the candidate's first name where the example shows one (for E1, add the first name on the line after "Best,").
+- Output only the email.
+
+JOB DESCRIPTION:
+${jd}
+
+CANDIDATE RESUME:
+${res}`;
+ $("emgen").disabled=true;emsg("Generating…");
+ try{const _t=await callGemini(prompt,m=>emsg(m));$("em").value=_t;logEvent("email",_t);emsg("Done. Read it and fix anything inaccurate before sending.")}
+ catch(e){emsg("Could not generate: "+e.message,1)}
+ $("emgen").disabled=false;
+}
+async function copyTo(txt,ok){try{await navigator.clipboard.writeText(txt);emsg(ok)}catch(e){emsg("Copy failed. Select the text and copy it manually.",1)}}
+$("emgen").onclick=genEmail;
+$("emcopy").onclick=()=>{if(!$("em").value.trim()){emsg("Generate the email first.",1);return}copyTo($("em").value,"Email copied.")};
+$("emsubj").onclick=()=>{const e=splitEmail();if(!e.sub){emsg("No subject line found. The first line should start with “Subject:”.",1);return}copyTo(e.sub,"Subject copied.")};
+$("emmail").onclick=()=>{const e=splitEmail();if(!e.body){emsg("Generate the email first.",1);return}location.href="mailto:?subject="+encodeURIComponent(e.sub)+"&body="+encodeURIComponent(e.body.replace(/\n/g,"\r\n"));emsg("Opening your email app. If nothing opens, use Copy email instead.")};
+$("emtxt").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("em").value],{type:"text/plain"}));a.download="outreach-email.txt";a.click()};
+/* ---------- history and team log (one row per lead) ---------- */
+function hmsg(m,err){const e=$("h_msg");e.textContent=m;e.style.color=err?"var(--warn)":"var(--mut)"}
+let curLead="",curKey="";
+function loadL(){try{return JSON.parse(localStorage.getItem("leads")||"[]")}catch(e){return []}}
+function saveL(a){for(;;){try{localStorage.setItem("leads",JSON.stringify(a));return true}catch(e){if(a.length<=1)return false;a.pop()}}}
+function candName(){const b=parse($("out").value)[0];return b&&b.t==="name"?b.x:""}
+function profileName(){
+ const v=$("lead_job").value.trim();if(v)return v;
+ const t=parse($("out").value).find(b=>b.t==="title");if(t)return t.x;
+ return($("jd").value.split("\n").map(x=>x.trim()).find(Boolean)||"").slice(0,90);
+}
+function leadKey(){return candName()+"|"+$("jd").value.trim().slice(0,300)}
+function ensureLead(){const k=leadKey();if(!curLead||k!==curKey){curLead=Date.now().toString(36)+Math.random().toString(36).slice(2,6);curKey=k}return curLead}
+function pmsg(m,err){const e=$("pmsg");e.textContent=m;e.style.color=err?"var(--warn)":"var(--mut)"}
+async function sendRemote(payload,report){
+ const url=$("lg_url").value.trim();if(!url)return;
+ const body=JSON.stringify(Object.assign({pw:$("lg_pw").value.trim(),member:$("lg_name").value.trim()||"Unknown"},payload));
+ if(report){
+  pmsg("Uploading the PDF to your Drive…");
+  try{
+   const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain"},body});
+   const t=(await r.text()).trim();
+   if(t==="ok")pmsg("PDF saved to your Drive and linked in the Sheet.");
+   else if(t==="denied")pmsg("The log rejected the password, so the PDF link was not added.",1);
+   else if(t.startsWith("<"))pmsg("Google returned a web page instead of the log. Check the URL and that access is set to Anyone.",1);
+   else pmsg("The log replied: "+t.slice(0,160),1);
+  }catch(err){pmsg("PDF sent to the log, but this browser could not read the reply. Check the Resume PDF column and the “Log problems” tab in your Sheet.",1)}
+  return;
+ }
+ fetch(url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body})
+  .catch(()=>hmsg("Could not reach the Google Sheet log. This lead was saved on this computer only.",1));
+}
+function logEvent(kind,pdf64,pdfName){
+ const id=ensureLead(),now=new Date().toISOString(),a=loadL();
+ let e=a.find(x=>x.id===id);
+ if(!e){e={id,ts:now,pdf:false};a.unshift(e)}
+ e.upd=now;e.cand=candName();e.job=profileName();e.co=$("lead_co").value.trim()||$("em_co").value.trim();
+ e.resume=$("out").value;e.jd=$("jd").value.slice(0,8000);
+ if(kind==="email")e.email=$("em").value;
+ if(kind==="pdf")e.pdf=true;
+ if(a.length>200)a.length=200;
+ saveL(a);renderHist();
+ const p={action:"lead",leadId:id,ts:e.ts,candidate:e.cand,profile:e.job,company:e.co,resumeText:e.resume};
+ if(kind==="email")p.email=e.email;
+ if(kind==="pdf"&&pdf64){p.pdfBase64=pdf64;p.pdfName=pdfName}
+ sendRemote(p,kind==="pdf");
+}
+function renderHist(){
+ const q=$("h_q").value.trim().toLowerCase();
+ const a=loadL().sort((x,y)=>(y.upd||"").localeCompare(x.upd||"")).filter(e=>!q||((e.cand||"")+" "+(e.job||"")+" "+(e.co||"")).toLowerCase().includes(q));
+ $("h_list").innerHTML=a.slice(0,100).map(e=>`<div class="hi"><div><b>${esc(e.cand||"(no name)")}</b> · ${esc(e.job||"")}${e.co?" · "+esc(e.co):""}<div class="hint">${esc(new Date(e.ts).toLocaleString())} · resume ✓ · PDF ${e.pdf?"✓":"–"} · email ${e.email?"✓":"–"}</div></div><div class="row"><button class="alt" data-open="${e.id}">Open</button><button class="alt" data-del="${e.id}">Delete</button></div></div>`).join("")||"<p class='hint'>No leads yet.</p>";
+}
+$("h_list").onclick=ev=>{
+ const o=ev.target.closest("[data-open]"),d=ev.target.closest("[data-del]");
+ if(o){const e=loadL().find(x=>x.id===o.dataset.open);if(!e)return;
+  $("jd").value=e.jd||"";$("out").value=e.resume||"";$("em").value=e.email||"";
+  $("lead_job").value=e.job||"";$("lead_co").value=e.co||"";
+  curLead=e.id;curKey=leadKey();doRefresh();check();hmsg("Lead opened. Resume is in section 4, email in section 6.")}
+ if(d){saveL(loadL().filter(x=>x.id!==d.dataset.del));renderHist()}
+};
+$("h_q").oninput=renderHist;
+$("h_clear").onclick=()=>{if(confirm("Delete all leads saved on this computer?")){saveL([]);renderHist();hmsg("History cleared.")}};
+$("h_csv").onclick=()=>{
+ const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"',rows=[["Candidate","Time","Team member","Profile","Company","PDF downloaded","Final resume text","Outreach email"]];
+ loadL().forEach(e=>rows.push([e.cand,e.ts,$("lg_name").value,e.job,e.co,e.pdf?"Yes":"No",e.resume,e.email]));
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}));a.download="resume-leads.csv";a.click();
+};
+["lg_name","lg_url","lg_pw"].forEach(id=>{$(id).oninput=()=>{try{localStorage.setItem(id,$(id).value)}catch(e){}}});
+$("lg_test").onclick=async()=>{
+ const url=$("lg_url").value.trim();
+ if(!url){hmsg("Paste the Google Sheet log URL first.",1);return}
+ hmsg("Testing…");
+ const body=JSON.stringify({pw:$("lg_pw").value.trim(),member:$("lg_name").value.trim()||"Unknown",action:"lead",leadId:"test-"+Date.now(),ts:new Date().toISOString(),candidate:"Test lead",profile:"Test",company:"Test",resumeText:"This is a test row from the resume tool."});
+ try{
+  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain"},body});
+  const t=(await r.text()).trim();
+  if(t==="ok")hmsg("Test row saved. Look for a new row in the “Leads” tab of your Sheet.");
+  else if(t==="denied")hmsg("The script rejected the password. It must match the PASSWORD line in the script exactly.",1);
+  else if(t.startsWith("<"))hmsg("Google returned a web page, not the log. Check that the URL is the Web app URL ending in /exec, and that access is set to Anyone.",1);
+  else hmsg("The script answered: "+t.slice(0,120)+". Look at the “Log problems” tab in your Sheet.",1);
+ }catch(err){
+  fetch(url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body}).catch(()=>{});
+  hmsg("Test sent, but this browser could not read the reply, so I cannot confirm it. Open the URL in a new tab (it should say “The log is online.”) and check your Sheet.",1);
+ }
+};
+try{["lg_name","lg_url","lg_pw"].forEach(id=>$(id).value=localStorage.getItem(id)||"")}catch(e){}
+renderHist();
+/* ---------- required JD, locked candidate details, new lead ---------- */
+function msgTo(id){return(m,err)=>{const e=$(id);e.textContent=m;e.style.color=err?"var(--warn)":"var(--mut)"}}
+function needJD(){const j=$("jd");if(j.value.trim()){j.style.borderColor="";return true}j.style.borderColor="var(--warn)";j.scrollIntoView({behavior:"smooth",block:"center"});j.focus();return false}
+$("jd").addEventListener("input",()=>{if($("jd").value.trim())$("jd").style.borderColor=""});
+const wc=t=>(t.trim().match(/\S+/g)||[]).length;
+async function runGen(btn,msg,prompt,after){$(btn).disabled=true;msg("Generating…");try{after(await callGemini(prompt,m=>msg(m)))}catch(e){msg("Could not generate: "+e.message,1)}$(btn).disabled=false}
+async function copyBox(id,msg){const t=$(id).value;if(!t.trim()){msg("Nothing to copy yet.",1);return}try{await navigator.clipboard.writeText(t);msg("Copied.")}catch(e){msg("Copy failed. Select the text and copy it manually.",1)}}
+function setLock(l){const m=$("me");m.readOnly=l;m.style.opacity=l?.7:1;$("melock").textContent=l?"Edit details":"Save & lock";$("mestat").textContent=l?"Locked. Click Edit details to change them.":"Unlocked. Click Save & lock when done.";try{localStorage.setItem("cand_lock",l?"1":"0")}catch(e){}}
+$("melock").onclick=()=>{const m=$("me");if(m.readOnly){setLock(false);m.focus()}else{if(!m.value.trim()){$("mestat").textContent="Add the candidate details first.";return}try{localStorage.setItem("cand_txt",m.value)}catch(e){}setLock(true)}};
+$("me").oninput=()=>{try{localStorage.setItem("cand_txt",$("me").value)}catch(e){}};
+try{$("me").value=localStorage.getItem("cand_txt")||"";setLock(localStorage.getItem("cand_lock")==="1"&&$("me").value.trim()!=="")}catch(e){}
+$("newlead").onclick=()=>{
+ if(!confirm("Clear the job description and all generated text for the next lead? The locked candidate details stay."))return;
+ ["jd","out","em","wf","cl","lead_job","lead_co","chq"].forEach(id=>$(id).value="");
+ sel.clear();curLead="";curKey="";$("chat").innerHTML="";$("score").textContent="–";$("found").innerHTML="";$("missing").innerHTML="";
+ ["wfcount","clcount"].forEach(id=>$(id).textContent="");["status","wfstat","clstat","chstat","estat","pmsg"].forEach(id=>{const e=$(id);if(e)e.textContent=""});
+ doRefresh();$("jd").focus();
+};
+
+/* ---------- Wellfound note ---------- */
+const WF_EX=`“SWARA’s AI matching and resume optimization focus aligns strongly with my work building Python and TypeScript systems that integrate LLM APIs, vector search, and scalable ingestion pipelines. In recent roles I have designed FastAPI backends, React and Next.js frontends, and observability for cloud native platforms handling high traffic and complex workflows. On projects like Dealty, Not Common, Go Get, and Inside.com, I have owned end to end architecture, performance tuning, and data modeling for production SaaS products. If this background fits what you need at SWARA, I would welcome a quick call to explore next steps.”
+
+“Stelo’s AI-native, flat-fee real estate marketplace lines up closely with the way I build full stack products with Next.js, TypeScript, Node.js, and Postgres. On Lead Scout and Marketech, I owned greenfield architectures, integrating LLM powered workflows, secure payments, and end to end transaction flows on cloud infrastructure. Stridy and Jubilee Media show how I translate complex domains into simple user journeys while keeping reliability, observability, and tests in place. I enjoy acting as the engineer who ships quickly and iterates with founders.
+
+If this matches what you need at Stelo, I would love to connect for a chat.”`;
+function wfInfo(){const t=$("wf").value,m=msgTo("wfstat");$("wfcount").textContent=wc(t)+" words";if(/\d/.test(t))m("Done, but the note contains a number. Remove it before sending.",1);else m("Done. Read it before sending.")}
+function genWf(){
+ const m=msgTo("wfstat");
+ if(!needJD()){m("Paste the job description first. It is required every time.",1);return}
+ const res=$("out").value.trim()||$("me").value.trim();
+ if(!res){m("Generate the resume or lock the candidate details first.",1);return}
+ const co=$("lead_co").value.trim();
+ const prompt=`Make it a unique Wellfound friendly note telling why I am interested in the company and why I am a good fit for the role with reference to my projects, and add a CTA phrase at the end. Make it 100 words, with reference to the accepted note examples below.
+
+Rules:
+- About 100 words (between 90 and 110).
+- Do not mention any numeric values.
+- Do not mention my company names (employers). Project names are fine.
+- Use the typographic apostrophe ’ everywhere instead of the straight apostrophe.
+- Write as the candidate in the first person, in one or two short paragraphs, plain text, no greeting, no headings, no emojis, no bullet points.
+- Projects, skills and background: use only what appears in the candidate's resume or details below. The examples belong to other people, so copy their style, length and structure only, never their content or project names.
+- Why the company: use only what the job description says about the company or the role${co?" (the company is "+co+")":""}. Do not invent company facts.
+- Output only the note.
+
+ACCEPTED NOTE EXAMPLES:
+${WF_EX}
+
+JOB DESCRIPTION:
+${$("jd").value.trim()}
+
+MY RESUME AND DETAILS:
+${res}`;
+ runGen("wfgen",m,prompt,t=>{$("wf").value=t.replace(/'/g,"’").trim();wfInfo()});
+}
+
+/* ---------- cover letter ---------- */
+function genCoverLetter(){
+ const m=msgTo("clstat");
+ if(!needJD()){m("Paste the job description first. It is required every time.",1);return}
+ const res=$("out").value.trim();
+ if(!res){m("Generate or paste the resume first. The letter is written from it.",1);return}
+ const co=$("lead_co").value.trim();
+ const prompt=`Write a JD specific cover letter for the candidate, using the resume and the job description below.
+
+Rules:
+- Length: 150 to 200 words max, 2 to 3 short paragraphs.
+- Opening line: name the exact role and company${co?" (the company is "+co+")":" (take the company from the job description)"}, and one strong hook (a relevant achievement or skill match). No generic "I am writing to apply".
+- Body: map 2 to 3 of the job description's top requirements directly to specific experience and achievements from the resume (use numbers and results where the resume has them).
+- Tone: confident, professional, no fluff or cliches ("team player", "hard worker", "passionate about").
+- Closing: brief call to action, no more than 2 lines.
+- Do not repeat the resume verbatim. Reframe it toward what the job description is asking for.
+- Do not invent skills, employers, or metrics not present in the resume.
+- Never imply generative-AI, LLM or "AI Engineer" experience, tools, or dates predating late 2022. If any resume role starts before late 2022, do not credit that role with AI or LLM work in the letter, even indirectly (for example, do not say "X years of AI experience" if that span includes pre-2022 dates).
+- Do not list any technology in connection with a time period before that technology's public availability.
+- Output plain text, ready to paste into an email or portal. No headers and no subject line.
+
+JOB DESCRIPTION:
+${$("jd").value.trim()}
+
+RESUME:
+${res}`;
+ runGen("clgen",m,prompt,t=>{$("cl").value=t.trim();const n=wc(t);$("clcount").textContent=n+" words";n>200?m("Done, but it is over 200 words. Please trim it.",1):m("Done. Read it before sending.")});
+}
+
+/* ---------- application answers (AI chat) ---------- */
+function addChat(q,a){
+ const d=document.createElement("div");d.className="qa";
+ d.innerHTML=`<div class="hint">Question</div><div>${esc(q)}</div><div class="hint" style="margin-top:8px">Answer</div><textarea>${esc(a)}</textarea><div class="row"><button class="alt" data-copy="1">Copy answer</button></div>`;
+ $("chat").prepend(d);
+}
+async function askChat(){
+ const m=msgTo("chstat"),q=$("chq").value.trim();
+ if(!needJD()){m("Paste the job description first. It is required every time.",1);return}
+ if(!q){m("Paste the application question first.",1);return}
+ const res=$("out").value.trim()||$("me").value.trim();
+ if(!res){m("Generate the resume or lock the candidate details first.",1);return}
+ const co=$("lead_co").value.trim();
+ const prompt=`You answer a job application question as the candidate, in the first person.
+
+Rules:
+- Use only facts from the resume, the candidate details and the job description below. Do not invent anything.
+- Keep it short: 2 to 4 short sentences, about 60 words at most unless the question clearly needs more.
+- Sound natural and human. Simple words, no buzzwords, no fluff, no cliches.
+- Use very few commas. Never use dashes of any kind (no -, – or —). Do not use bullet points or lists. Use short sentences instead.
+- Use numbers only if they appear in the resume.
+- If the question needs a fact that is not in the materials (for example salary, notice period, visa status, start date), reply only with: NEED INFO: <what to ask the candidate>
+- Output only the answer.
+${co?"\nCompany: "+co+"\n":""}
+JOB DESCRIPTION:
+${$("jd").value.trim()}
+
+RESUME AND DETAILS:
+${res}
+
+APPLICATION QUESTION:
+${q}`;
+ $("chsend").disabled=true;m("Writing the answer…");
+ try{
+  let t=await callGemini(prompt,x=>m(x));
+  t=t.replace(/\s*[—–]\s*/g,", ").replace(/^["“]+|["”]+$/g,"").trim();
+  addChat(q,t);$("chq").value="";m("");
+ }catch(e){m("Could not answer: "+e.message,1)}
+ $("chsend").disabled=false;
+}
+$("wfgen").onclick=genWf;$("clgen").onclick=genCoverLetter;$("chsend").onclick=askChat;
+$("wf").oninput=()=>{$("wfcount").textContent=wc($("wf").value)+" words"};
+$("cl").oninput=()=>{$("clcount").textContent=wc($("cl").value)+" words"};
+$("wfcopy").onclick=()=>copyBox("wf",msgTo("wfstat"));$("clcopy").onclick=()=>copyBox("cl",msgTo("clstat"));
+$("chclear").onclick=()=>{$("chat").innerHTML="";msgTo("chstat")("")};
+$("chat").onclick=async ev=>{const b=ev.target.closest("[data-copy]");if(!b)return;const t=b.closest(".qa").querySelector("textarea").value;try{await navigator.clipboard.writeText(t);msgTo("chstat")("Answer copied.")}catch(e){msgTo("chstat")("Copy failed. Select the text and copy it manually.",1)}};
+$("check").onclick=check;$("selall").onclick=()=>{const bs=document.querySelectorAll("#missing [data-k]");bs.forEach(b=>{sel.add(b.dataset.k);b.classList.add("on")});status(bs.length?"Selected "+bs.length+" keywords. Press “Add selected keywords to resume” to add them.":"No missing keywords. Click “Check match” first.",!bs.length)};$("selnone").onclick=()=>{sel.clear();document.querySelectorAll("#missing .on").forEach(b=>b.classList.remove("on"));status("")};$("addkw").onclick=addConfirmed;$("missing").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;const k=b.dataset.k;sel.has(k)?sel.delete(k):sel.add(k);b.classList.toggle("on")};$("gen").onclick=generate;$("find").onclick=findModels;
+$("out").oninput=refresh;$("pdf").onclick=downloadPDF;$("fit").onclick=autoFit;
+$("reset").onclick=()=>{setOpts(DEF);doRefresh()};
+ids.forEach(k=>$("o_"+k).oninput=()=>{setOpts(getOpts());refresh()});
+$("txt").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("out").value],{type:"text/plain"}));a.download="resume.txt";a.click()};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("out").value);status("Copied.")}catch(e){status("Copy failed. Select the text and copy it manually.",1)}};
+/* ---------- rewrite skills for the job description ---------- */
+async function rewriteSkills(){
+ const m=msgTo("skstat");
+ if(!needJD()){m("Paste the job description first. It is required every time.",1);return}
+ const res=$("out").value.trim();if(!res){m("Generate or paste the resume first.",1);return}
+ const jd=$("jd").value.trim(),conf=[...sel].join(", ");
+ const prompt=`You are an ATS resume expert. Rewrite ONLY the TECHNICAL SKILLS section of the resume below so that it is built around the job description.
+
+Rules:
+- Use ONLY skills, tools and technologies that appear in the resume or the candidate details below${conf?", or that the candidate confirmed: "+conf:""}. Never add a skill the candidate has no basis for.
+- Use the job description's exact wording and spelling for every skill the candidate has or has a direct equivalent for (for example write "REST APIs" if the job says so and the candidate lists RESTful APIs, or "Node.js" if the job says Node.js).
+- Put the skills the job asks for first in every line, and put the most relevant categories first. Drop skills that are clearly irrelevant to this job.
+- Use category names that match the job description's language.
+- Only technical items: programming languages, frameworks, libraries, databases, cloud platforms, tools and technical methodologies the job names. No soft skills, no sentences, no generic phrases.
+- Output one line per category in the form "Category: item, item, item". Output only those lines, with no heading and no commentary.
+
+JOB DESCRIPTION:
+${jd}
+
+RESUME:
+${res}
+
+CANDIDATE DETAILS:
+${$("me").value.trim()}`;
+ $("skgen").disabled=true;m("Rewriting skills…");
+ try{
+  const t=await callGemini(prompt,x=>m(x));
+  const nl=t.replace(/\*\*/g,"").split("\n").map(x=>x.trim()).filter(x=>x&&!/^##/.test(x));
+  if(!nl.length)throw new Error("The model returned no skills. Try again.");
+  const L=$("out").value.split("\n"),isH=l=>/^##\s/.test(l.trim());
+  const s0=L.findIndex(l=>isH(l)&&/SKILL/i.test(l));
+  if(s0<0){const e=L.findIndex(l=>isH(l)&&/EXPERIENCE/i.test(l));L.splice(e<0?L.length:e,0,"## TECHNICAL SKILLS",...nl,"")}
+  else{let e=L.findIndex((l,i)=>i>s0&&isH(l));if(e<0)e=L.length;L.splice(s0+1,e-s0-1,...nl,"")}
+  $("out").value=L.join("\n");sel.clear();doRefresh();check();
+  m("Skills updated for this job description. Read them and remove anything that is not true for the candidate.");
+ }catch(e){m("Could not update skills: "+e.message,1)}
+ $("skgen").disabled=false;
+}
+$("skgen").onclick=rewriteSkills;
+try{$("o_tpl").value=localStorage.getItem("tpl")||"1";$("o_role").checked=localStorage.getItem("rolematch")!=="0"}catch(e){}
+$("o_role").onchange=()=>{try{localStorage.setItem("rolematch",$("o_role").checked?"1":"0")}catch(e){}};
+$("o_tpl").onchange=()=>{try{localStorage.setItem("tpl",$("o_tpl").value)}catch(e){}refresh()};
+
+/* ---------- cover letter PDF and .txt ---------- */
+function coverPDF(){
+ const m=msgTo("clstat");
+ if(!window.jspdf){m("PDF library did not load. Check your internet connection.",1);return}
+ const text=$("cl").value.trim();if(!text){m("Generate or paste the cover letter first.",1);return}
+ const B=parse($("out").value),d=new window.jspdf.jsPDF({unit:"pt",format:"letter"});
+ const fs=11,LH=fs*1.45,M=66,TB=60,W=612-2*M,BOT=792-TB;let y=TB;
+ const cl=t=>t.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[—―]/g,"-").replace(/[^\x20-\x7E\u2013\u00B7]/g,"");
+ const font=(st,sz)=>{d.setFont("helvetica",st);d.setFontSize(sz)};
+ const wrap=t=>{const ls=[];let cur="";for(const x of t.split(" ")){const tr=cur?cur+" "+x:x;if(d.getTextWidth(tr)>W&&cur){ls.push(cur);cur=x}else cur=tr}if(cur)ls.push(cur);return ls};
+ const ens=h=>{if(y+h>BOT){d.addPage();y=TB}};
+ d.setTextColor(0);
+ const nm=B.find(b=>b.t==="name");
+ if(nm){font("bold",18);d.text(cl(nm.x).toUpperCase(),M,y+15);y+=24}
+ B.filter(b=>b.t==="contact").forEach(b=>{font("normal",9.5);d.text(cl(b.x),M,y+9);y+=12.5});
+ if(nm){y+=4;d.setLineWidth(.9);d.line(M,y,M+W,y);y+=22}
+ font("normal",fs);d.text(new Date().toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}),M,y+fs*.85);y+=LH*1.6;
+ text.split(/\n\s*\n/).forEach(par=>{
+  par.split("\n").forEach(line=>{font("normal",fs);wrap(cl(line.trim())).forEach(ln=>{ens(LH);d.text(ln,M,y+fs*.85);y+=LH})});
+  y+=LH*.7;
+ });
+ d.save(((nm?nm.x:"Candidate").replace(/[^\w\- ]+/g,"").trim()||"Candidate")+" - Cover Letter.pdf");
+ m("PDF downloaded.");
+}
+$("clpdf").onclick=coverPDF;
+$("cltxt").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("cl").value],{type:"text/plain"}));a.download="cover-letter.txt";a.click()};
+
+/* ---------- command panel: edit the resume with a prompt ---------- */
+const cmdStack=[],cmdDone=[];
+const CMD_PRESETS=["Shorten the summary to 2 sentences","Make every bullet more specific to the job description","Cut the resume down to fit one page","Move the job's key technologies to the front of each skills line","Fix grammar and wording without changing any facts"];
+$("cmdpresets").innerHTML=CMD_PRESETS.map((t,i)=>`<button class="alt" data-p="${i}">${esc(t)}</button>`).join("");
+$("cmdpresets").onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;$("cmd").value=CMD_PRESETS[+b.dataset.p];$("cmd").focus()};
+function cmsg(m,err){const e=$("cmdstat");e.textContent=m;e.style.color=err?"var(--warn)":"var(--mut)"}
+function renderCmdLog(){$("cmdlog").innerHTML=cmdDone.slice(-5).reverse().map(c=>`<div>${esc(c)}</div>`).join("")}
+async function applyCommand(){
+ const cmd=$("cmd").value.trim(),cur=$("out").value.trim();
+ if(!cur){cmsg("Generate or paste the resume first.",1);return}
+ if(!cmd){cmsg("Type what you want changed first.",1);return}
+ const jd=$("jd").value.trim(),me=$("me").value.trim();
+ const prompt=`You are editing a resume. Apply the instruction below to the resume and return the complete updated resume.
+
+RULES
+- Return ONLY the full resume as plain text, in exactly the same format as the current resume: line 1 the name, line 2 the title, contact lines, then "## SECTION" headings, "### Job Title | dates · location" lines followed by a company line, "- " bullets, "Category: items" skill lines, and "Tech:" lines for projects. No markdown, no code fences, no commentary.
+- Change only what the instruction asks for. Keep everything else exactly as it is, including every section, job, bullet and project that the instruction does not mention.
+- Do not invent facts. If the instruction asks you to add something (a skill, a number, a detail), add it exactly as the user states it. Otherwise use only facts that are already in the resume or the candidate details.
+- Keep it ATS-friendly: single column, no tables, no icons, no em dashes.
+- If the instruction is about length or fitting pages, remove the least relevant content first and keep what matters most for the job description.
+${jd?"\nJOB DESCRIPTION (for relevance):\n"+jd+"\n":""}
+CURRENT RESUME:
+${cur}
+${me?"\nCANDIDATE DETAILS (reference only):\n"+me+"\n":""}
+INSTRUCTION:
+${cmd}`;
+ $("cmdgo").disabled=true;cmsg("Applying…");
+ try{
+  let t=(await callGemini(prompt,m=>cmsg(m),{t:0.2})).replace(/^\s*(CURRENT RESUME|UPDATED RESUME|RESUME)\s*:\s*/i,"").replace(/\*\*/g,"").replace(/\s*[—–]\s*/g,", ").trim();
+  const heads=(t.match(/^##\s/gm)||[]).length;
+  if(!heads||t.length<cur.length*0.3)throw new Error("The model returned something unexpected, so nothing was changed. Try again or rephrase the instruction.");
+  cmdStack.push(cur);if(cmdStack.length>20)cmdStack.shift();
+  $("out").value=t;doRefresh();check();
+  cmdDone.push(cmd);renderCmdLog();$("cmd").value="";
+  cmsg("Done. The preview is updated. Click Undo to go back.");
+ }catch(e){cmsg("Could not apply: "+e.message,1)}
+ $("cmdgo").disabled=false;
+}
+$("cmdgo").onclick=applyCommand;
+$("cmd").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();applyCommand()}});
+$("cmdundo").onclick=()=>{
+ if(!cmdStack.length){cmsg("Nothing to undo.",1);return}
+ $("out").value=cmdStack.pop();doRefresh();check();cmdDone.push("Undid the last edit");renderCmdLog();cmsg("Went back one step.");
+};
+
+let saved=DEF;
+try{$("key").value=localStorage.getItem("gkey")||"";$("model").value=localStorage.getItem("gmodel")||"gemini-3.5-flash-lite";saved={...DEF,...JSON.parse(localStorage.getItem("fmt")||"{}")}}catch(e){}
+setOpts(saved);
+window.addEventListener("load",doRefresh);
+</script>
+<script>
+// Fill in the job sent from the BD portal.
+try{const j=JSON.parse(localStorage.getItem("portalJob")||"null");
+if(j){localStorage.removeItem("portalJob");
+document.getElementById("jd").value=j.jd;
+document.getElementById("lead_co").value=j.company;}}catch(e){}
+</script>
+</body>
+</html>
