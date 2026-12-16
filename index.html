@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BD Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#eef2f1;--card:#fff;--ink:#132a2b;--soft:#526768;--line:#c9d6d4;--accent:#0b6e69;--on:#fff;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1d1e;--card:#172a2b;--ink:#e6efee;--soft:#9db3b2;--line:#2d4546;--accent:#5cc9bd;--on:#06201e;--bad:#ff9b92}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+h1,h2{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:0 0 .5rem}
+main{max-width:56rem;margin:0 auto;padding:2rem 1rem}
+#login{max-width:22rem;margin-top:10vh}
+label{display:block;margin:1rem 0 .25rem;font-weight:600}
+input{width:100%;padding:.7rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:6px;padding:.7rem 1rem;border:1px solid var(--accent);background:var(--accent);color:var(--on)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#login button{width:100%;margin-top:1.25rem}
+.error{color:var(--bad);min-height:1.5rem}
+header{display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap;margin-bottom:2rem}
+header p{margin:0;color:var(--soft)}
+.quiet{background:none;color:var(--accent)}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.75rem}
+nav button{text-align:left;background:var(--card);color:var(--ink);border-color:var(--line);border-top:5px solid var(--accent);padding:1.25rem}
+nav button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--on)}
+nav strong{display:block;font:700 1.4rem "Bricolage Grotesque",system-ui,sans-serif}
+#panel{margin-top:1.5rem;background:var(--card);border-radius:6px;padding:1.5rem}
+</style>
+</head>
+<body>
+<main id="login" hidden>
+  <h1>BD Portal</h1>
+  <p>Log in with your work email.</p>
+  <form id="loginForm">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button id="loginBtn">Log in</button>
+  </form>
+  <p class="error" id="error" role="alert"></p>
+</main>
+
+<main id="home" hidden>
+  <header>
+    <div><h1>BD Portal</h1><p id="who"></p></div>
+    <button class="quiet" id="logout">Log out</button>
+  </header>
+  <nav>
+    <button data-page="Jobs"><strong>Jobs</strong>Applications already sent</button>
+    <button data-page="Prospect"><strong>Prospect</strong>Jobs ready to apply to</button>
+    <button data-page="Pre Lead"><strong>Pre Lead</strong>Add a job you found</button>
+  </nav>
+  <section id="panel" hidden><h2 id="panelTitle"></h2><p id="panelText"></p></section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
