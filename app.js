@@ -1,5 +1,5 @@
 // Paste your two values from Supabase here.
-const SUPABASE_URL = "https://supabase.com/dashboard/project/ocilhhdkgbpfpwdlhmcu/sql/975756ff-6dbc-4bf6-b101-32b77aba59a1";
+const SUPABASE_URL = "https://ocilhhdkgbpfpwdlhmcu.supabase.co";
 const SUPABASE_KEY = "sb_publishable_d1Zp3QO6VJ2joZb2WMsrvQ_qN6sWYaa"
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
