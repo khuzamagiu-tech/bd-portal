@@ -1,31 +1,24 @@
-:root{--bg:#f3f4fb;--card:#fff;--ink:#1c1d3a;--soft:#5d5f7e;--line:#dcdef0;--accent:#4f46e5;--on:#fff;--bad:#c02626}
-@media (prefers-color-scheme:dark){:root{--bg:#11122a;--card:#1b1d3d;--ink:#eeefff;--soft:#a9abd0;--line:#32356a;--accent:#9b95ff;--on:#141338;--bad:#ff9b9b}}
+:root{--bg:#f4f6f9;--card:#fff;--ink:#172033;--soft:#5b6577;--line:#dfe3ea;--accent:#1d5fd6;--on:#fff;--bad:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1521;--card:#18202f;--ink:#e8ecf4;--soft:#9ea8bb;--line:#2b3548;--accent:#6ea8ff;--on:#0b1424;--bad:#ff9d94}}
 
-body{background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 16%,var(--bg)),var(--bg) 420px);background-repeat:no-repeat;background-color:var(--bg);min-height:100vh}
+body{background:var(--bg)}
+body #login{background:var(--card);padding:2rem;border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:12px;box-shadow:0 10px 30px #17203314}
 
-/* Login card */
-body #login{background:var(--card);padding:2rem;border-radius:20px;box-shadow:0 20px 50px #1c1d5a33;border-top:6px solid var(--accent)}
+body header{background:#14284b;color:#fff;padding:1.25rem 1.5rem;border-radius:12px}
+body header h1{margin:0}
+body header p{color:#c5d3ec}
+body header .quiet{color:#fff;border-color:#ffffff66}
 
-/* Header band */
-body header{background:linear-gradient(115deg,#4338ca,#7c3aed 60%,#be3a8c);color:#fff;padding:1.5rem;border-radius:18px;box-shadow:0 12px 30px #4338ca40}
-body header p{color:#fff}
-body header .quiet{color:#fff;border-color:#fff;background:#ffffff1f}
+button,input,select,textarea{border-radius:8px!important}
+button:hover{filter:brightness(1.08)}
 
-button{border-radius:10px;transition:transform .12s,filter .12s}
-button:hover{transform:translateY(-1px);filter:brightness(1.08)}
-input,select,textarea{border-radius:10px!important}
-
-/* Stage cards in work order: Pre Lead, Prospect, Jobs */
-body nav button{--c:#d97706;border:0;border-radius:16px;border-left:8px solid var(--c);background:color-mix(in srgb,var(--c) 13%,var(--card));box-shadow:0 6px 18px #1c1d5a1f}
+/* Stage cards in work order, each with a thin colour bar */
+body nav button{--c:#c77700;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--c);box-shadow:0 2px 8px #1720330f}
 body nav button[data-page="Pre Lead"]{order:1}
-body nav button[data-page="Prospect"]{order:2;--c:#2563eb}
-body nav button[data-page="Jobs"]{order:3;--c:#059669}
-body nav button[aria-pressed=true]{background:var(--c);color:#fff}
+body nav button[data-page="Prospect"]{order:2;--c:#1d5fd6}
+body nav button[data-page="Jobs"]{order:3;--c:#0f8a5f}
+body nav button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--ink);border-color:var(--c)}
 
-/* Pages */
-body #preLead,body #prospect,body #jobsPage{background:var(--card);border-radius:18px;padding:1.5rem;margin-top:1.5rem;box-shadow:0 8px 24px #1c1d5a17}
-body #preLead li,body #prospect li{border:1px solid var(--line);border-radius:12px;padding:1rem;margin-bottom:.75rem;background:var(--bg)}
-body #jobsPage th{background:var(--accent);color:var(--on)}
-body #jobsPage tr:nth-child(even) td{background:var(--bg)}
-
-@media (prefers-reduced-motion:reduce){button{transition:none}button:hover{transform:none}}
+body #preLead,body #prospect,body #jobsPage{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1.5rem;margin-top:1.5rem}
+body #preLead li,body #prospect li{border:1px solid var(--line);border-radius:8px;padding:1rem;margin-bottom:.75rem}
+body #jobsPage th{background:color-mix(in srgb,var(--accent) 12%,var(--card))}
