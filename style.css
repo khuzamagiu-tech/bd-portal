@@ -1,24 +1,40 @@
-:root{--bg:#f4f6f9;--card:#fff;--ink:#172033;--soft:#5b6577;--line:#dfe3ea;--accent:#1d5fd6;--on:#fff;--bad:#b42318}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1521;--card:#18202f;--ink:#e8ecf4;--soft:#9ea8bb;--line:#2b3548;--accent:#6ea8ff;--on:#0b1424;--bad:#ff9d94}}
-
+:root{color-scheme:light;--bg:#f8f8f6;--card:#fff;--ink:#1d2033;--soft:#7d8297;--line:#e3e5ee;--accent:#e2571e;--on:#fff;--bad:#b42318;--navy:#1c2140}
 body{background:var(--bg)}
-body #login{background:var(--card);padding:2rem;border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:12px;box-shadow:0 10px 30px #17203314}
-
-body header{background:#14284b;color:#fff;padding:1.25rem 1.5rem;border-radius:12px}
-body header h1{margin:0}
-body header p{color:#c5d3ec}
-body header .quiet{color:#fff;border-color:#ffffff66}
-
+body #login{background:var(--card);padding:2rem;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #1c214014}
 button,input,select,textarea{border-radius:8px!important}
-button:hover{filter:brightness(1.08)}
+#loginBtn,form button,#csv,#prospect li button,#jobLinks button{background:var(--navy);border-color:var(--navy);color:#fff}
 
-/* Stage cards in work order, each with a thin colour bar */
-body nav button{--c:#c77700;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--c);box-shadow:0 2px 8px #1720330f}
-body nav button[data-page="Pre Lead"]{order:1}
-body nav button[data-page="Prospect"]{order:2;--c:#1d5fd6}
-body nav button[data-page="Jobs"]{order:3;--c:#0f8a5f}
-body nav button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--ink);border-color:var(--c)}
+/* Top bar: name, tabs, log out */
+body #home{max-width:none;padding:0 1rem 2rem;display:grid;grid-template-columns:auto 1fr auto;align-content:start;column-gap:2rem}
+#home>header{display:contents}
+#home>header>div{grid-area:1/1;align-self:center}
+#home h1{font-size:1.4rem;margin:0;color:var(--navy)}
+#who{font-size:.75rem}
+body #home>nav{grid-area:1/2;display:flex;gap:1.75rem;align-items:stretch}
+body #home #logout{grid-area:1/3;align-self:center;background:var(--navy);border-color:var(--navy);color:#fff}
+#home>section{grid-column:1/-1}
+body #home>nav button{font-size:0;background:none;border:0;border-bottom:3px solid transparent;border-radius:0!important;color:var(--ink);padding:1.25rem 0 .9rem}
+#home>nav strong{font-size:1rem;font-weight:500}
+body #home>nav button[aria-pressed=true]{background:none;color:var(--accent);border-bottom-color:var(--accent)}
+#home nav [data-page="Pre Lead"]{order:1}
+#home nav [data-page="Prospect"]{order:2}
+#home nav [data-page="Jobs"]{order:3}
 
-body #preLead,body #prospect,body #jobsPage{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1.5rem;margin-top:1.5rem}
-body #preLead li,body #prospect li{border:1px solid var(--line);border-radius:8px;padding:1rem;margin-bottom:.75rem}
-body #jobsPage th{background:color-mix(in srgb,var(--accent) 12%,var(--card))}
+/* White panels */
+body #panel,body #preLead,body #jobsPage,body #prospect{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1.25rem;margin-top:1rem}
+body #preLead li{border:1px solid var(--line);border-radius:10px;padding:1rem;margin-bottom:.75rem}
+body #jobsPage th{background:#f4f5f9}
+
+/* Prospect: list on the left, details on the right */
+body #prospect:not([hidden]){display:grid;grid-template-columns:minmax(14rem,22rem) 1fr;grid-template-rows:auto auto 1fr;column-gap:1.25rem;min-height:70vh}
+#prospect>h2,#prospectMsg,#prospectList{grid-column:1}
+body #jobDetail,#prospect:has(#jobDetail[hidden])::after{grid-column:2;grid-row:1/4;background:#f4f5f9;border-radius:10px}
+#prospect:has(#jobDetail[hidden])::after{content:"Select a job to see details.";color:var(--soft);text-align:center;padding-top:3rem}
+
+@media (max-width:700px){
+body #home{grid-template-columns:1fr auto}
+body #home>nav{grid-area:2/1/3/3}
+#home>header>div{grid-area:1/1}
+body #home #logout{grid-area:1/2}
+body #prospect:not([hidden]){display:block}
+}
