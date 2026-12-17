@@ -10,6 +10,7 @@ $("home").insertAdjacentHTML("beforeend", `
 <section id="jobsPage" hidden>
   <p id="jobsMsg" role="status"></p>
   <h2>Activity</h2><div class="scroll" id="kpi"></div>
+  <h2>Jobs added to Pre Lead</h2><div class="scroll" id="added"></div>
   <h2>Monthly report</h2>
   <p><input type="month" id="month"><button id="csv">Download CSV</button></p>
   <div class="scroll" id="report"></div>
@@ -17,7 +18,27 @@ $("home").insertAdjacentHTML("beforeend", `
   <div id="detail"></div>
 </section>`);
 
-let rows = [], reportRows = [], page = 0, loadId = 0;
+let rows = [], reportRows = [], page = 0, loadId = 0, admin = false;
+
+async function loadAdded() {
+  const n = new Date(), y = n.getFullYear(), m = n.getMonth(), d = n.getDate();
+  const starts = [new Date(y, m, d), new Date(y, m, d - ((n.getDay() + 6) % 7)), new Date(y, m, 1)];
+  const since = new Date(Math.min(...starts)).toISOString();
+  const jobs = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await db.from("pre_leads").select("owner_id, created_at")
+      .gte("created_at", since).order("id").range(offset, offset + 999);
+    if (error) return ($("jobsMsg").textContent = error.message);
+    jobs.push(...data);
+    if (data.length < 1000) break;
+  }
+  // The admin gets every account; a user gets only their own.
+  const people = await db.from("profiles").select("id, email").order("email");
+  if (people.error) return ($("jobsMsg").textContent = people.error.message);
+  $("added").replaceChildren(table(["BD person", "Today", "This week", "This month"],
+    people.data.map((p) => [p.email, ...starts.map((from) =>
+      jobs.filter((j) => j.owner_id === p.id && new Date(j.created_at) >= from).length)])));
+}
 const who = (r) => r.profiles?.email ?? "unknown";
 const count = (list, field, from, to) =>
   list.filter((r) => r[field] && new Date(r[field]) >= from && new Date(r[field]) < to).length;
@@ -65,13 +86,14 @@ function render() {
   };
   const pager = document.createElement("p");
   pager.append(move("Previous", -1), ` Page ${page + 1} of ${pages} (${inMonth.length} applications) `, move("Next", 1));
-  $("apps").replaceChildren(pager, table(["Date and time", "Company", "Job", "Profile", "BD", "Email sent", "Lead", "Record"],
+  $("apps").replaceChildren(pager, table(["Date and time", "Company", "Job", "Profile", "BD", "Email sent", "Lead", "Record", ...(admin ? ["Delete"] : [])],
     inMonth.slice(page * 50, page * 50 + 50).map((r) => {
       const view = document.createElement("button");
       view.textContent = "View";
       view.onclick = () => showRecord(r);
       return [new Date(r.created_at).toLocaleString(), r.company_name, r.job_title ?? "", r.candidate ?? "", who(r),
-        tick(r, "email_sent_at"), tick(r, "lead_at"), view];
+        tick(r, "email_sent_at"), tick(r, "lead_at"), view,
+        ...(admin ? [deleteButton("leads", r.id, r.company_name + " application", loadJobs)] : [])];
     })));
 }
 
@@ -111,6 +133,8 @@ async function showRecord(row) {
 
 async function loadJobs() {
   const id = ++loadId;
+  admin = await isAdmin();
+  loadAdded();
   const [yy, mm] = $("month").value.split("-").map(Number);
   const start = new Date(yy, mm - 1, 1).toISOString(), end = new Date(yy, mm, 1).toISOString();
   const n = new Date();
@@ -158,6 +182,6 @@ db.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") {
     $("jobsPage").hidden = true;
     rows = [];
-    ["kpi", "report", "apps", "detail"].forEach((id) => $(id).replaceChildren());
+    ["kpi", "added", "report", "apps", "detail"].forEach((id) => $(id).replaceChildren());
   }
 });
