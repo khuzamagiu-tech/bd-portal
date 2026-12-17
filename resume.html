@@ -124,7 +124,7 @@ body input,body textarea,body select{border-radius:8px}
    <div><label for="lead_job">Profile / job title (auto-filled)</label><input id="lead_job" placeholder="e.g. Python Developer"></div>
    <div><label for="lead_co">Company (auto-filled from the job description)</label><input id="lead_co" placeholder="Edit it if it is wrong or empty"></div>
    <div><label for="o_tpl">Resume template (choose before generating)</label><select id="o_tpl" style="width:100%;padding:8px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px"><option value="1">Template 1 (current)</option><option value="2">Template 2 (classic, centered header)</option>
-<option value="3">Template 3 (attached design: skill chips, experience bars)</option></select></div>
+<option value="3">Template 3 (attached design: skill chips, experience bars)</option><option value="4">Template 4 (teal header, skills table)</option></select></div>
    <div><label style="display:flex;gap:8px;align-items:center;margin-top:22px;font-weight:600"><input type="checkbox" id="o_role" checked style="width:auto"> Current role title = job title from the JD</label><p class="hint">The headline under the name always uses the JD title. This also renames the most recent job. Employers verify titles, so turn it off if the candidate's real title is very different.</p></div>
   </div>
   <textarea id="out" style="min-height:260px" placeholder="Generated resume appears here"></textarea>
@@ -400,6 +400,7 @@ function build(o){
  const T2=o.tpl==="2";
  const B=parse($("out").value);if(!B.length)return null;
  if(o.tpl==="3")return build3(o,B);
+ if(o.tpl==="4")return build4(o,B);
  if(T2){for(let i=0;i<B.length-1;i++){if(B[i].t==="h3"&&B[i+1].t==="sub"){const t0=B[i].l;B[i].l=B[i+1].x;B[i+1].x=t0}}}
  const d=new window.jspdf.jsPDF({unit:"pt",format:"letter"});
  const fs=o.fs,LH=fs*o.lh,M=o.m,TB=o.tb,W=612-2*M,BOT=792-TB;let y=TB;
@@ -432,6 +433,63 @@ function build(o){
  }
  const pages=d.getNumberOfPages();
  return{doc:d,pages,fill:Math.max(0,Math.min(1,(y-TB)/(BOT-TB))),name:(B[0].t==="name"?B[0].x:"Resume")};
+}
+
+/* Template 4: teal header, contact on the right, skills table */
+function build4(o,B){
+ const d=new window.jspdf.jsPDF({unit:"pt",format:"letter"});
+ const fs=o.fs,LH=fs*o.lh,M=o.m,TB=o.tb,W=612-2*M,BOT=792-TB,R=M+W,TEAL=[19,78,74],INK=[15,23,42],GREY=[100,116,139];
+ let y=TB,sec="",i=0;
+ const cl=s=>s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[—―]/g,"-").replace(/[^\x20-\x7E\u2013\u00B7]/g,"");
+ const font=(st,sz,c)=>{d.setFont("helvetica",st);d.setFontSize(sz);d.setTextColor(...(c||INK))};
+ const ens=h=>{if(y+h>BOT&&y>TB+1){d.addPage();y=TB}};
+ const wrap=(s,w)=>d.splitTextToSize(cl(s),w);
+ const rule=(c,wd)=>{d.setDrawColor(...c);d.setLineWidth(wd);d.line(M,y,R,y)};
+ /* header */
+ const head={name:"",title:"",contact:[]};
+ while(i<B.length&&["name","title","contact"].includes(B[i].t)){const b=B[i++];if(b.t==="contact")head.contact.push(...b.x.split(/\s*[|·•]\s*/).filter(Boolean));else head[b.t]=b.x}
+ d.setFillColor(...TEAL);d.rect(M,y,W,4,"F");y+=16;
+ font("normal",fs-1,GREY);let cy=y+fs;
+ head.contact.forEach(c=>wrap(c,W*0.34).forEach(l=>{d.text(l,R,cy,{align:"right"});cy+=fs*1.3}));
+ font("bold",fs*2.3);let ny=y+fs*3;
+ wrap(head.name.toUpperCase(),W*0.62).forEach(l=>{d.text(l,M,ny);ny+=fs*2.4});
+ font("bold",fs+1,TEAL);
+ wrap(head.title.toUpperCase(),W*0.62).forEach(l=>{d.text(l,M,ny);ny+=fs*1.4});
+ y=Math.max(ny,cy);rule([203,213,225],1.2);y+=4;
+ for(;i<B.length;i++){
+  const b=B[i];
+  if(b.t==="h2"){sec=b.x;ens(o.sg+LH*5);y+=o.sg;font("bold",fs+1,TEAL);d.text(cl(b.x),M,y+fs,{charSpace:0.9});y+=fs+6;rule(TEAL,1.3);y+=7}
+  else if(b.t==="para"&&/SUMMARY|PROFILE/.test(sec)){
+   font("normal",fs);const ls=wrap(b.x,W-22),h=ls.length*LH+10;ens(h);
+   d.setFillColor(248,250,252);d.rect(M,y,W,h,"F");d.setFillColor(...TEAL);d.rect(M,y,3,h,"F");
+   let ty=y+5+fs*0.9;ls.forEach(l=>{d.text(l,M+13,ty);ty+=LH});y+=h+2}
+  else if(b.t==="kv"){
+   const kw=W*0.25;font("bold",fs-0.5);const k=wrap(b.k,kw-12);font("normal",fs-0.5);const v=wrap(b.v,W-kw-12);
+   const h=Math.max(k.length,v.length)*LH+7;ens(h);
+   d.setFillColor(248,250,252);d.rect(M,y,kw,h,"F");
+   font("bold",fs-0.5);k.forEach((l,j)=>d.text(l,M+6,y+fs+3+j*LH));
+   font("normal",fs-0.5);v.forEach((l,j)=>d.text(l,M+kw+6,y+fs+3+j*LH));
+   y+=h;rule([226,232,240],.8)}
+  else if(b.t==="h3"){
+   font("bold",fs+0.5);const parts=b.l.split(/\s+[—–-]\s+/),role=cl(parts.shift()),co=cl(parts.join(" - "));
+   font("normal",fs-1);const date=cl(b.r),dw=date?d.getTextWidth(date)+10:0;
+   font("bold",fs+0.5);const ls=wrap(co?role+" - "+co:role,W-14-dw);ens(LH*(ls.length+3));y+=4;
+   if(date){font("bold",fs-1,GREY);d.text(date,R,y+fs,{align:"right"})}
+   ls.forEach(l=>{font("bold",fs+0.5);const at=co?l.indexOf(co):-1;
+    if(at>=0){const left=l.slice(0,at);d.text(left,M+14,y+fs);const x=M+14+d.getTextWidth(left);d.setTextColor(...TEAL);d.text(l.slice(at),x,y+fs)}
+    else d.text(l,M+14,y+fs);
+    y+=LH+1})}
+  else{
+   const bullet=b.t==="bullet",italic=b.t==="sub"||b.t==="tech",x=bullet?M+22:M+14;
+   font(italic?"italic":"normal",fs);
+   wrap(b.x,R-x).forEach((l,j)=>{ens(LH);
+    if(/EXPERIENCE/.test(sec)){d.setFillColor(226,232,240);d.rect(M,y-1,2.5,LH+2,"F")}
+    if(bullet&&!j){d.setFillColor(...INK);d.circle(M+15,y+fs*0.55,1.3,"F")}
+    d.text(l,x,y+fs*0.85);y+=LH});
+   y+=2}
+ }
+ const pages=d.getNumberOfPages();
+ return{doc:d,pages,fill:Math.max(0,Math.min(1,(y-TB)/(BOT-TB))),name:head.name||"Resume"};
 }
 
 /* ---------- live preview ---------- */
