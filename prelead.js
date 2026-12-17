@@ -38,7 +38,29 @@ function link(text, url) {
   return a;
 }
 
+async function isAdmin() {
+  const { data } = await db.auth.getSession();
+  if (!data.session) return false;
+  const profile = await db.from("profiles").select("role").eq("id", data.session.user.id).single();
+  return profile.data?.role === "admin";
+}
+
+// Delete button, shown to the admin only (the database also enforces this).
+function deleteButton(table, id, name, reload) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = "Delete";
+  b.addEventListener("click", async () => {
+    if (!confirm(`Permanently delete ${name}?`)) return;
+    const { data, error } = await db.from(table).delete().eq("id", id).select("id");
+    if (error || !data.length) return alert(error?.message || "Not deleted. Only the admin can delete.");
+    reload();
+  });
+  return b;
+}
+
 async function loadPreLeads() {
+  const admin = await isAdmin();
   const { data, error } = await db.from("pre_leads")
     .select("*, profiles(email)").order("created_at", { ascending: false });
   if (error) return ($("preMsg").textContent = error.message);
@@ -74,6 +96,7 @@ async function loadPreLeads() {
       alert($("preMsg").textContent);
     });
     li.append(text);
+    if (admin) li.append(deleteButton("pre_leads", job.id, job.company_name, loadPreLeads));
     return li;
   }));
   if (!data.length) $("preList").textContent = "No jobs yet. Add your first one with the form.";
