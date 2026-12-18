@@ -101,13 +101,20 @@ async function loadProspects() {
   catch (e) { $("prospectMsg").textContent = "Error (v2): " + e.message; console.error(e); }
 }
 
+const step = (text) => ($("prospectMsg").textContent = "Loading (v3): " + text);
+const limit = (promise, name) => Promise.race([promise,
+  new Promise((_, no) => setTimeout(() => no(new Error(name + " did not answer in 10 seconds")), 10000))]);
+
 async function loadProspectsNow() {
   $("jobDetail").hidden = true;
-  $("prospectMsg").textContent = "Loading (v2)...";
-  const [jobs, open] = await Promise.all([
-    db.rpc("prospect_jobs"),
-    db.from("prospect_open").select("*").eq("user_id", await myId()).maybeSingle()]);
-  if (jobs.error || open.error) return ($("prospectMsg").textContent = (jobs.error || open.error).message);
+  step("1 of 3, checking login");
+  const id = await limit(myId(), "Login check");
+  step("2 of 3, loading jobs");
+  const jobs = await limit(db.rpc("prospect_jobs"), "Job list");
+  if (jobs.error) return ($("prospectMsg").textContent = "Job list error: " + jobs.error.message);
+  step("3 of 3, checking your open job");
+  const open = await limit(db.from("prospect_open").select("*").eq("user_id", id).maybeSingle(), "Open job check");
+  if (open.error) return ($("prospectMsg").textContent = "Open job error: " + open.error.message);
   jobsList = jobs.data;
   openRow = open.data;
   render();
