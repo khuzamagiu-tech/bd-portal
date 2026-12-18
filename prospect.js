@@ -20,7 +20,7 @@ $("home").insertAdjacentHTML("beforeend", `
   </div>
 </section>`);
 
-let jobsList = [], openRow = null;
+let jobsList = [], openRow = null, applied = new Set();
 
 async function myId() {
   return (await db.auth.getSession()).data.session?.user.id;
@@ -88,8 +88,9 @@ function render() {
     const name = document.createElement("strong");
     name.textContent = job.company_name;
     const apply = document.createElement("button");
-    apply.textContent = openRow?.job_id === job.id ? "Open" : "Apply";
-    apply.disabled = !!openRow && openRow.job_id !== job.id;
+    const done = applied.has(job.id) && openRow?.job_id !== job.id;
+    apply.textContent = done ? "Applied" : openRow?.job_id === job.id ? "Open" : "Apply";
+    apply.disabled = done || (!!openRow && openRow.job_id !== job.id);
     apply.addEventListener("click", () => openJob(job));
     li.append(name, apply);
     return li;
@@ -115,6 +116,9 @@ async function loadProspectsNow() {
   step("3 of 3, checking your open job");
   const open = await limit(db.from("prospect_open").select("*").eq("user_id", id).maybeSingle(), "Open job check");
   if (open.error) return ($("prospectMsg").textContent = "Open job error: " + open.error.message);
+  const ids = jobs.data.map((j) => j.id);
+  const done = ids.length ? await limit(db.from("leads").select("job_id").eq("owner_id", id).in("job_id", ids), "Applied check") : { data: [] };
+  applied = new Set((done.data || []).map((l) => l.job_id));
   jobsList = jobs.data;
   openRow = open.data;
   render();
