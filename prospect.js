@@ -1,4 +1,5 @@
 // Prospect page: one open job at a time. Uses db, $ and link() from other scripts.
+(() => {
 document.head.insertAdjacentHTML("beforeend", `<style>
 #prospect li{list-style:none;border-top:1px solid var(--line);padding:1rem 0;display:flex;justify-content:space-between;gap:1rem;align-items:center}
 #prospect ul{padding:0}
@@ -132,3 +133,4 @@ db.auth.onAuthStateChange((event) => {
     openRow = null;
   }
 });
+})();
