@@ -10,6 +10,8 @@ $("home").insertAdjacentHTML("beforeend", `
 <section id="jobsPage" hidden>
   <p id="jobsMsg" role="status"></p>
   <h2>Activity</h2><div class="scroll" id="kpi"></div>
+  <p><input type="search" id="jobSearch" placeholder="Search a job by company name" aria-label="Search by company name"></p>
+  <div class="scroll" id="found"></div>
   <h2>Jobs added to Pre Lead</h2><div class="scroll" id="added"></div>
   <h2>Monthly report</h2>
   <p><input type="month" id="month"><button id="csv">Download CSV</button></p>
@@ -160,6 +162,26 @@ async function loadJobs() {
   render();
 }
 
+let searchTimer;
+async function searchJobs() {
+  const term = $("jobSearch").value.trim();
+  if (!term) return $("found").replaceChildren();
+  const { data, error } = await db.from("leads")
+    .select("id, company_name, job_title, candidate, created_at, profiles(email)")
+    .ilike("company_name", "%" + term + "%").order("id", { ascending: false }).limit(50);
+  if (error) return ($("jobsMsg").textContent = error.message);
+  if (!data.length) return ($("found").textContent = "No saved application matches that name.");
+  $("found").replaceChildren(table(["Date and time", "Company", "Job", "Profile", "BD", "Record", ...(admin ? ["Delete"] : [])],
+    data.map((r) => {
+      const view = document.createElement("button");
+      view.textContent = "View";
+      view.onclick = () => showRecord(r);
+      return [new Date(r.created_at).toLocaleString(), r.company_name, r.job_title ?? "", r.candidate ?? "", who(r), view,
+        ...(admin ? [deleteButton("leads", r.id, r.company_name + " application", () => { searchJobs(); loadJobs(); })] : [])];
+    })));
+}
+$("jobSearch").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchJobs, 300); };
+
 const now = new Date();
 $("month").value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 $("month").onchange = () => { if ($("month").value) { page = 0; loadJobs(); } };
@@ -182,6 +204,7 @@ db.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") {
     $("jobsPage").hidden = true;
     rows = [];
-    ["kpi", "added", "report", "apps", "detail"].forEach((id) => $(id).replaceChildren());
+    $("jobSearch").value = "";
+    ["kpi", "added", "report", "apps", "detail", "found"].forEach((id) => $(id).replaceChildren());
   }
 });
