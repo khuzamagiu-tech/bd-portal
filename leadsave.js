@@ -48,7 +48,11 @@
         cover_letter: val("cl"), outreach_email: val("em"),
       });
       if (error) throw error;
-      alert("Saved. You can see it on the Jobs page.");
+      // Release the open prospect, tell the Prospect tab, and close this tab.
+      await client.from("prospect_open").delete().eq("user_id", data.session.user.id);
+      localStorage.setItem("leadSaved", String(Date.now()));
+      window.close();
+      setTimeout(() => { location.href = "./"; }, 400);  // if the tab could not close
     } catch (e) {
       alert("Not saved: " + e.message);
     } finally {
