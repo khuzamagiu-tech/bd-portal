@@ -1,9 +1,10 @@
-// Prospect page. Uses db and $ from app.js, link() from prelead.js.
+// Prospect page: one open job at a time. Uses db, $ and link() from other scripts.
 document.head.insertAdjacentHTML("beforeend", `<style>
 #prospect li{list-style:none;border-top:1px solid var(--line);padding:1rem 0;display:flex;justify-content:space-between;gap:1rem;align-items:center}
 #prospect ul{padding:0}
 #jobDetail{background:var(--card);border-radius:6px;padding:1.5rem;overflow-wrap:anywhere}
 #jobText{white-space:pre-wrap}
+#prospect button:disabled{opacity:.45;cursor:not-allowed}
 </style>`);
 
 $("home").insertAdjacentHTML("beforeend", `
@@ -18,39 +19,92 @@ $("home").insertAdjacentHTML("beforeend", `
   </div>
 </section>`);
 
-function openJob(job) {
+let jobsList = [], openRow = null;
+
+async function myId() {
+  return (await db.auth.getSession()).data.session?.user.id;
+}
+
+function showDetail(job) {
   $("jobName").textContent = job.company_name;
   $("jobLinks").replaceChildren(link("Open job description", job.jd_link));
   if (job.website) $("jobLinks").append(link("Website", job.website));
-  $("jobText").textContent = job.jd_text || "No job description text added yet.";
   const resume = document.createElement("button");
   resume.textContent = "Create resume";
   resume.addEventListener("click", () => {
     localStorage.setItem("portalJob", JSON.stringify({ company: job.company_name, jd: job.jd_text || "" }));
     window.open("resume.html", "_blank");
   });
-  $("jobLinks").append(" ", resume);
+  const close = document.createElement("button");
+  close.textContent = "Close this prospect";
+  close.addEventListener("click", closeJob);
+  $("jobLinks").append(" ", resume, " ", close);
+  $("jobText").textContent = job.jd_text || "No job description text added yet.";
   $("jobDetail").hidden = false;
-  $("jobDetail").scrollIntoView();
 }
 
-async function loadProspects() {
-  $("jobDetail").hidden = true;
-  $("prospectList").replaceChildren();
-  $("prospectMsg").textContent = "Loading...";
-  const { data, error } = await db.rpc("prospect_jobs");
+async function openJob(job) {
+  const { error } = await db.from("prospect_open").insert({ job_id: job.id, company_name: job.company_name });
+  if (error && error.code !== "23505") return ($("prospectMsg").textContent = error.message);
+  if (error) {
+    // Already one open: fine if it is this job, otherwise ask to close it first.
+    const current = await db.from("prospect_open").select("*").eq("user_id", await myId()).maybeSingle();
+    openRow = current.data;
+    if (openRow?.job_id !== job.id) {
+      alert(`Close ${openRow?.company_name} first, then open another prospect.`);
+      return render();
+    }
+  } else {
+    openRow = { job_id: job.id, company_name: job.company_name };
+  }
+  render();
+}
+
+async function closeJob() {
+  const { error } = await db.from("prospect_open").delete().eq("user_id", await myId());
   if (error) return ($("prospectMsg").textContent = error.message);
-  $("prospectMsg").textContent = data.length ? "" : "No approved jobs yet.";
-  $("prospectList").replaceChildren(...data.map((job) => {
+  openRow = null;
+  render();
+}
+
+function render() {
+  const mine = jobsList.find((j) => j.id === openRow?.job_id);
+  if (mine) showDetail(mine); else $("jobDetail").hidden = true;
+  $("prospectMsg").replaceChildren();
+  if (openRow && !mine) {
+    // Its 15 hours are over, but it is still open until closed.
+    const close = document.createElement("button");
+    close.textContent = "Close";
+    close.addEventListener("click", closeJob);
+    $("prospectMsg").append(`${openRow.company_name} is still open, but it has left the list. `, close);
+  } else if (!jobsList.length) {
+    $("prospectMsg").textContent = "No approved jobs yet.";
+  } else if (openRow) {
+    $("prospectMsg").textContent = `${openRow.company_name} is open. Close it to open another job.`;
+  }
+  $("prospectList").replaceChildren(...jobsList.map((job) => {
     const li = document.createElement("li");
     const name = document.createElement("strong");
     name.textContent = job.company_name;
     const apply = document.createElement("button");
-    apply.textContent = "Apply";
+    apply.textContent = openRow?.job_id === job.id ? "Open" : "Apply";
+    apply.disabled = !!openRow && openRow.job_id !== job.id;
     apply.addEventListener("click", () => openJob(job));
     li.append(name, apply);
     return li;
   }));
+}
+
+async function loadProspects() {
+  $("jobDetail").hidden = true;
+  $("prospectMsg").textContent = "Loading...";
+  const [jobs, open] = await Promise.all([
+    db.rpc("prospect_jobs"),
+    db.from("prospect_open").select("*").eq("user_id", await myId()).maybeSingle()]);
+  if (jobs.error || open.error) return ($("prospectMsg").textContent = (jobs.error || open.error).message);
+  jobsList = jobs.data;
+  openRow = open.data;
+  render();
 }
 
 document.querySelectorAll("nav button").forEach((button) => {
@@ -64,10 +118,17 @@ document.querySelectorAll("nav button").forEach((button) => {
   });
 });
 
+// The resume tab tells this tab when a lead has been saved.
+window.addEventListener("storage", (e) => {
+  if (e.key === "leadSaved" && !$("prospect").hidden) loadProspects();
+});
+
 db.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") {
     $("prospect").hidden = true;
     $("prospectList").replaceChildren();
     $("jobDetail").hidden = true;
+    jobsList = [];
+    openRow = null;
   }
 });
