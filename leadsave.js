@@ -41,8 +41,12 @@
       const last = await client.rpc("company_last_applied", { name: company });
       if (last.error) throw last.error;
       if (last.data && !confirm(`Already applied to ${company} on ${new Date(last.data).toLocaleString()}. Save again?`)) return;
+      // Link the lead to the open prospect, so Prospect can show it as Applied.
+      const open = (await client.from("prospect_open").select("job_id, company_name")
+        .eq("user_id", data.session.user.id).maybeSingle()).data;
+      const linked = open && open.company_name.trim().toLowerCase() === company.trim().toLowerCase();
       const { error } = await client.from("leads").insert({
-        company_name: company, job_title: val("lead_job"),
+        company_name: company, job_id: linked ? open.job_id : null, job_title: val("lead_job"),
         candidate: picker.value ? picker.selectedOptions[0].text : (typeof candName === "function" ? candName() || null : null),
         jd_text: val("jd"), resume_text: resume,
         cover_letter: val("cl"), outreach_email: val("em"),
