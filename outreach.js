@@ -9,6 +9,12 @@
 </style>`);
   document.querySelector("#home nav").insertAdjacentHTML("beforeend", `<button data-page="Outreach"><strong>Outreach</strong></button>`);
   $("home").insertAdjacentHTML("beforeend", `<section id="outPage" hidden><h2>Outreach</h2>
+    <details id="addBox"><summary>Add contact</summary>
+      <label for="cJob">Job</label><select id="cJob"></select>
+      <label for="cFirst">Person's full name</label><input id="cFirst">
+      <label for="cTitle">Their job title</label><input id="cTitle">
+      <label for="cEmail">Email</label><input id="cEmail" type="email">
+      <button id="cSave" type="button">Add draft</button></details>
     <select id="outStatus" aria-label="Status"></select><p id="outMsg" role="status"></p><div id="outList"></div></section>`);
   ["Draft","Queued","Sending","Sent","Replied","Bounced","Finished","Stopped"].forEach((s) => $("outStatus").add(new Option(s)));
   const el = (tag, text = "") => Object.assign(document.createElement(tag), { textContent: text });
@@ -32,7 +38,7 @@
       from.value = row.candidate_id ?? "";
       from.disabled = row.status !== "Draft";
       card.append(el("strong", `${row.company_name}: ${row.contact_name || ""}, ${row.contact_title || ""}`),
-        el("p", `${row.email} | follow-ups sent: ${row.step}`), from, subject, body);
+        el("p", `${row.email} | follow-ups sent: ${row.step}${row.attachment_path ? " | resume PDF attached" : ""}`), from, subject, body);
       const action = (text, status) => {
         const b = el("button", text);
         b.onclick = async () => {
@@ -95,6 +101,28 @@ PROFILE:\n${person.details}\nJOB:\n${jd || "No description."}`;
     try { localStorage.setItem("gkey", key); } catch (e) {}
     return draft;
   }
+  async function loadJobs() {
+    const { data, error } = await db.from("pre_leads")
+      .select("id, owner_id, company_name, jd_link").order("id", { ascending: false }).limit(100);
+    if (error) return ($("outMsg").textContent = error.message);
+    window.outJobs = data;
+    $("cJob").replaceChildren(...data.map((j) => new Option(j.company_name, j.id)));
+  }
+  $("cSave").onclick = async () => {
+    const job = (window.outJobs || []).find((j) => String(j.id) === $("cJob").value);
+    const name = $("cFirst").value.trim(), email = $("cEmail").value.trim().toLowerCase();
+    if (!job || !name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return ($("outMsg").textContent = "Choose a job and enter a name and a valid email.");
+    const { error } = await db.from("outreach").insert({
+      job_id: job.id, owner_id: job.owner_id, company_name: job.company_name,
+      contact_name: name, contact_title: $("cTitle").value.trim() || null, email,
+      subject: "Your open role at " + job.company_name,
+      body: `Hi ${name.split(" ")[0]},\n\nI'm getting in touch about this role at ${job.company_name}:\n${job.jd_link}\n\n[Add one or two relevant skills or results]\n\nWould you be open to a short chat? If you're not the right person, could you point me to who is?`,
+    });
+    if (error) return ($("outMsg").textContent = error.code === "23505" ? "This person is already in Outreach." : error.message);
+    $("cFirst").value = $("cTitle").value = $("cEmail").value = "";
+    $("outStatus").value = "Draft";
+    load();
+  };
   $("outStatus").onchange = load;
 
   const buttons = document.querySelectorAll("#home nav button");
@@ -104,6 +132,7 @@ PROFILE:\n${person.details}\nJOB:\n${jd || "No description."}`;
     if (!open) return;
     buttons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     ["panel", "preLead", "prospect", "jobsPage", "aiPage", "teamPage"].forEach((id) => $(id) && ($(id).hidden = true));
+    loadJobs();
     load();
   }));
   db.auth.onAuthStateChange((event) => {
