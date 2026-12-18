@@ -97,8 +97,13 @@ function render() {
 }
 
 async function loadProspects() {
+  try { await loadProspectsNow(); }
+  catch (e) { $("prospectMsg").textContent = "Error (v2): " + e.message; console.error(e); }
+}
+
+async function loadProspectsNow() {
   $("jobDetail").hidden = true;
-  $("prospectMsg").textContent = "Loading...";
+  $("prospectMsg").textContent = "Loading (v2)...";
   const [jobs, open] = await Promise.all([
     db.rpc("prospect_jobs"),
     db.from("prospect_open").select("*").eq("user_id", await myId()).maybeSingle()]);
