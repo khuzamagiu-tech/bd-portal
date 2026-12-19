@@ -58,18 +58,26 @@
   const report = (id, error, ok) => ($(id).textContent = error ? error.message : ok);
 
   const settingsRow = (person) => {
-    const row = el("p"), gap = el("input"), count = el("select");
-    gap.type = "number"; gap.min = 1; gap.max = 30; gap.value = person.followup_gap_days ?? 2;
-    gap.style.width = "5rem";
-    gap.setAttribute("aria-label", "Days between follow-ups");
+    const row = el("p"), count = el("select"), gaps = [1, 2, 3].map((n) => {
+      const input = el("input");
+      input.type = "number"; input.min = 1; input.max = 30;
+      input.value = person["followup_gap" + n] ?? 2;
+      input.style.width = "4.5rem";
+      input.setAttribute("aria-label", "Days before follow-up " + n);
+      return input;
+    });
     [0, 1, 2, 3].forEach((n) => count.add(new Option(n, n)));
     count.value = person.followup_count ?? 3;
     count.style.width = "auto";
     count.setAttribute("aria-label", "Number of follow-ups");
-    row.append("Days between follow-ups: ", gap, "  Number of follow-ups: ", count,
+    row.append("Number of follow-ups: ", count, el("br"),
+      "Days before follow-up 1 (after the first email): ", gaps[0], el("br"),
+      "Days before follow-up 2 (after follow-up 1): ", gaps[1], el("br"),
+      "Days before follow-up 3 (after follow-up 2): ", gaps[2],
       button("Save follow-up settings", async () => {
-        const { error } = await db.from("candidates")
-          .update({ followup_gap_days: Number(gap.value), followup_count: Number(count.value) }).eq("id", person.id);
+        const { error } = await db.from("candidates").update({
+          followup_count: Number(count.value), followup_gap1: Number(gaps[0].value),
+          followup_gap2: Number(gaps[1].value), followup_gap3: Number(gaps[2].value) }).eq("id", person.id);
         report("cMsg", error, "Follow-up settings saved for " + person.name);
       }));
     return row;
