@@ -22,7 +22,7 @@ $("home").insertAdjacentHTML("beforeend", `
 </section>`);
 
 let jobsList = [], openRow = null, appliedBy = new Map(), assigned = 0;
-const when = (list) => (list || []).map((a) => `Applied with ${a.name} on ${new Date(a.at).toLocaleString()}`);
+const when = (list) => (list || []).map((a) => `Applied with ${a.name} on ${new Date(a.at).toLocaleString()}` + (a.mailed ? `. Outreach email sent ${new Date(a.mailed).toLocaleString()}` : ""));
 
 async function myId() {
   return (await db.auth.getSession()).data.session?.user.id;
@@ -137,7 +137,7 @@ async function loadProspectsNow() {
   appliedBy = new Map();
   (done.data || []).forEach((a) => {
     if (!appliedBy.has(a.job_id)) appliedBy.set(a.job_id, []);
-    appliedBy.get(a.job_id).push({ name: a.candidate_name, at: a.applied_at });
+    appliedBy.get(a.job_id).push({ name: a.candidate_name, at: a.applied_at, mailed: a.emailed_at });
   });
   jobsList = jobs.data;
   openRow = open.data;
