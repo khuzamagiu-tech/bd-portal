@@ -48,6 +48,33 @@ PROFILE:\n${picker.value || val("me") || ""}\nJOB:\n${val("jd") || ""}`;
     return Array.isArray(list) ? list.filter((d) => d && d.email && d.subject && d.body) : [];
   }
 
+  // Same layout as the builder's cover letter PDF, returned as a file instead of downloaded.
+  function coverBlob() {
+    const text = val("cl");
+    if (!text || !window.jspdf) return null;
+    const B = parse(document.getElementById("out").value);
+    const d = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
+    const fs = 11, LH = fs * 1.45, M = 66, TB = 60, W = 612 - 2 * M, BOT = 792 - TB;
+    let y = TB;
+    const clean = (t) => t.replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/[\u2014\u2015]/g, "-").replace(/[^\x20-\x7E\u2013\u00B7]/g, "");
+    const font = (st, sz) => { d.setFont("helvetica", st); d.setFontSize(sz); };
+    const wrap = (t) => { const ls = []; let cur = ""; for (const x of t.split(" ")) { const tr = cur ? cur + " " + x : x; if (d.getTextWidth(tr) > W && cur) { ls.push(cur); cur = x; } else cur = tr; } if (cur) ls.push(cur); return ls; };
+    const ens = (h) => { if (y + h > BOT) { d.addPage(); y = TB; } };
+    d.setTextColor(0);
+    const nm = B.find((b) => b.t === "name");
+    if (nm) { font("bold", 18); d.text(clean(nm.x).toUpperCase(), M, y + 15); y += 24; }
+    B.filter((b) => b.t === "contact").forEach((b) => { font("normal", 9.5); d.text(clean(b.x), M, y + 9); y += 12.5; });
+    if (nm) { y += 4; d.setLineWidth(0.9); d.line(M, y, M + W, y); y += 22; }
+    font("normal", fs);
+    d.text(new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }), M, y + fs * 0.85);
+    y += LH * 1.6;
+    text.split(/\n\s*\n/).forEach((par) => {
+      par.split("\n").forEach((line) => { font("normal", fs); wrap(clean(line.trim())).forEach((ln) => { ens(LH); d.text(ln, M, y + fs * 0.85); y += LH; }); });
+      y += LH * 0.7;
+    });
+    return d.output("blob");
+  }
+
   // Creates outreach drafts for the job's contacts, with the resume PDF attached.
   async function makeDrafts(client, userId, jobId, company) {
     if (!jobId) return "";
@@ -64,13 +91,23 @@ PROFILE:\n${picker.value || val("me") || ""}\nJOB:\n${val("jd") || ""}`;
       const up = await client.storage.from("resumes").upload(path, r.doc.output("blob"), { contentType: "application/pdf" });
       if (up.error) throw up.error;
     } catch (e) { path = null; note.push("the resume PDF could not be attached (" + e.message + ")"); }
+    let coverPath = null;
+    try {
+      const blob = coverBlob();
+      if (blob) {
+        coverPath = userId + "/" + Date.now() + "-cover.pdf";
+        const up = await client.storage.from("resumes").upload(coverPath, blob, { contentType: "application/pdf" });
+        if (up.error) throw up.error;
+      }
+    } catch (e) { coverPath = null; note.push("the cover letter PDF could not be attached (" + e.message + ")"); }
     let drafts = [];
     try { drafts = await aiDrafts(contacts, company); } catch (e) { note.push("AI could not write the emails (" + e.message + "), so a plain template was used"); }
     const made = await client.rpc("create_outreach_drafts",
-      { p_job_id: jobId, p_candidate_id: candidateId, p_attachment: path, p_drafts: drafts });
+      { p_job_id: jobId, p_candidate_id: candidateId, p_attachment: path, p_cover: coverPath, p_drafts: drafts });
     if (made.error) throw made.error;
     if (!made.data) {
-      if (path) await client.storage.from("resumes").remove([path]);
+      const unused = [path, coverPath].filter(Boolean);
+      if (unused.length) await client.storage.from("resumes").remove(unused);
       note.push("these contacts are already in Outreach");
     }
     return note.length ? "Lead saved. Outreach drafts: " + note.join("; ") + "." : "";
