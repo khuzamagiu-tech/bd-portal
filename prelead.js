@@ -18,8 +18,7 @@ $("home").insertAdjacentHTML("beforeend", `
     <label for="website">Website link</label><input id="website" type="url" placeholder="https://">
     <label for="jd">Job description link</label><input id="jd" type="url" placeholder="https://" required>
     <label for="jdText">Job description text</label><textarea id="jdText" rows="6"></textarea>
-    <label for="contacts">Contacts, one per line: name, designation, email</label>
-    <textarea id="contacts" rows="3" placeholder="Jane Smith, Recruiter, jane@company.com"></textarea>
+    <fieldset><legend>Contacts (name, title, email)</legend><div id="contactHolder"></div></fieldset>
     <label for="status">Status</label><select id="status"></select>
     <button id="saveBtn">Save job</button>
   </form>
@@ -29,6 +28,8 @@ $("home").insertAdjacentHTML("beforeend", `
 </section>`);
 
 STATUSES.forEach((s) => $("status").add(new Option(s)));
+let formContacts = contactEditor([]);
+$("contactHolder").append(formContacts.box);
 const day = (value) => new Date(value).toLocaleString();
 
 function link(text, url) {
@@ -40,19 +41,47 @@ function link(text, url) {
   return a;
 }
 
-// One contact per line: name, designation, email.
-function parseContactLines(text) {
-  const out = [];
-  for (const line of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
-    const parts = line.split(/[,|;]/).map((p) => p.trim()).filter(Boolean);
-    const email = parts.find((p) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p));
-    if (!email) return null;
-    const rest = parts.filter((p) => p !== email);
-    out.push({ name: rest[0] || "", title: rest.slice(1).join(" "), email: email.toLowerCase() });
-  }
-  return out.slice(0, 3);
+// Contact boxes: name, designation and email (up to 3 contacts).
+function contactEditor(list) {
+  const box = document.createElement("div"), rows = [];
+  const more = document.createElement("button");
+  more.type = "button";
+  more.textContent = "Add another contact";
+  const add = (c = {}) => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:.5rem;flex-wrap:wrap;margin:.25rem 0";
+    const boxes = [["name", "Name"], ["title", "Title"], ["email", "Email"]].map(([key, label]) => {
+      const input = document.createElement("input");
+      input.placeholder = label;
+      input.setAttribute("aria-label", "Contact " + label.toLowerCase());
+      input.value = c[key] || "";
+      input.style.cssText = "flex:1;min-width:9rem;width:auto";
+      if (key === "email") input.type = "email";
+      row.append(input);
+      return input;
+    });
+    rows.push(boxes);
+    box.insertBefore(row, more);
+    more.hidden = rows.length >= 3;
+  };
+  box.append(more);
+  more.addEventListener("click", () => add());
+  (list && list.length ? list : [{}]).forEach(add);
+  return {
+    box,
+    // Returns the contacts, or null if a row has no valid email.
+    get() {
+      const out = [];
+      for (const [n, t, e] of rows) {
+        const c = { name: n.value.trim(), title: t.value.trim(), email: e.value.trim().toLowerCase() };
+        if (!c.name && !c.title && !c.email) continue;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) return null;
+        out.push(c);
+      }
+      return out;
+    },
+  };
 }
-const contactLines = (list) => (list || []).map((c) => [c.name, c.title, c.email].filter(Boolean).join(", ")).join("\n");
 
 async function isAdmin() {
   const { data } = await db.auth.getSession();
@@ -112,18 +141,17 @@ async function loadPreLeads() {
       alert($("preMsg").textContent);
     });
     li.append(text);
-    const people = document.createElement("textarea");
-    people.rows = 2;
-    people.placeholder = "Contacts: name, designation, email (one per line). Click outside the box to save.";
-    people.setAttribute("aria-label", "Contacts of " + job.company_name);
-    people.value = contactLines(job.contacts);
-    people.addEventListener("change", async () => {
-      const list = parseContactLines(people.value);
-      if (!list) return alert("Each contact line needs an email.");
+    const editor = contactEditor(job.contacts);
+    const saveContacts = document.createElement("button");
+    saveContacts.type = "button";
+    saveContacts.textContent = "Save contacts";
+    saveContacts.addEventListener("click", async () => {
+      const list = editor.get();
+      if (!list) return alert("Each contact needs a valid email.");
       const { error } = await db.from("pre_leads").update({ contacts: list }).eq("id", job.id);
       alert(error ? error.message : "Contacts saved.");
     });
-    li.append(people);
+    li.append(editor.box, saveContacts);
     if (admin) li.append(deleteButton("pre_leads", job.id, job.company_name, loadPreLeads));
     return li;
   }));
@@ -132,8 +160,8 @@ async function loadPreLeads() {
 
 $("preForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const contacts = parseContactLines($("contacts").value);
-  if (!contacts) return ($("preMsg").textContent = "Each contact line needs an email, for example: Jane Smith, Recruiter, jane@company.com");
+  const contacts = formContacts.get();
+  if (!contacts) return ($("preMsg").textContent = "Each contact needs a valid email in the Email box.");
   $("saveBtn").disabled = true;
   const name = $("company").value.trim();
   let { data: last, error } = await db.rpc("company_last_added", { name });
@@ -148,6 +176,8 @@ $("preForm").addEventListener("submit", async (event) => {
     }));
     if (!error) {
       $("preForm").reset();
+      formContacts = contactEditor([]);
+      $("contactHolder").replaceChildren(formContacts.box);
       $("preMsg").textContent = "Job saved.";
       await loadPreLeads();
     }
