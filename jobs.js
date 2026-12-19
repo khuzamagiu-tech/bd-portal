@@ -12,6 +12,7 @@ $("home").insertAdjacentHTML("beforeend", `
   <h2>Activity</h2><div class="scroll" id="kpi"></div>
   <p><input type="search" id="jobSearch" placeholder="Search a job by company name" aria-label="Search by company name"></p>
   <div class="scroll" id="found"></div>
+  <p><label for="profileFilter">Profile </label><select id="profileFilter"><option value="">All profiles</option></select></p>
   <h2>Jobs added to Pre Lead</h2><div class="scroll" id="added"></div>
   <h2>Monthly report</h2>
   <p><input type="month" id="month"><button id="csv">Download CSV</button></p>
@@ -59,24 +60,25 @@ function table(head, body) {
 }
 
 function render() {
+  const view = $("profileFilter").value ? rows.filter((r) => r.candidate === $("profileFilter").value) : rows;
   const n = new Date(), y = n.getFullYear(), m = n.getMonth(), d = n.getDate();
   const monday = d - ((n.getDay() + 6) % 7), tomorrow = new Date(y, m, d + 1);
   const periods = [["Today", new Date(y, m, d)], ["This week", new Date(y, m, monday)], ["This month", new Date(y, m, 1)]];
   $("kpi").replaceChildren(table(["Period", "Applies", "Outreach emails", "Leads"],
     periods.map(([name, from]) => [name, ...["created_at", "email_sent_at", "lead_at"]
-      .map((f) => count(rows, f, from, tomorrow))])));
+      .map((f) => count(view, f, from, tomorrow))])));
 
   const [yy, mm] = $("month").value.split("-").map(Number);
   const from = new Date(yy, mm - 1, 1), to = new Date(yy, mm, 1);
-  reportRows = [...new Set(rows.map(who))].map((person) => {
-    const mine = rows.filter((r) => who(r) === person);
+  reportRows = [...new Set(view.map(who))].map((person) => {
+    const mine = view.filter((r) => who(r) === person);
     const [a, e, l] = ["created_at", "email_sent_at", "lead_at"].map((f) => count(mine, f, from, to));
     return [person, a, e, l, a ? Math.round((l / a) * 100) + "%" : "-"];
   });
   reportRows = reportRows.filter((r) => r[1] || r[2] || r[3]);
   $("report").replaceChildren(table(["BD person", "Applies", "Outreach emails", "Leads", "Leads per apply"], reportRows));
 
-  const inMonth = rows.filter((r) => count([r], "created_at", from, to));
+  const inMonth = view.filter((r) => count([r], "created_at", from, to));
   const pages = Math.max(1, Math.ceil(inMonth.length / 50));
   page = Math.min(page, pages - 1);
   const move = (text, step) => {
@@ -158,6 +160,10 @@ async function loadJobs() {
     if (data.length < 1000) break;
   }
   rows = all;
+  const keep = $("profileFilter").value;
+  $("profileFilter").replaceChildren(new Option("All profiles", ""),
+    ...[...new Set(all.map((r) => r.candidate).filter(Boolean))].sort().map((n) => new Option(n, n)));
+  $("profileFilter").value = [...$("profileFilter").options].some((o) => o.value === keep) ? keep : "";
   $("jobsMsg").textContent = "";
   render();
 }
@@ -180,6 +186,7 @@ async function searchJobs() {
         ...(admin ? [deleteButton("leads", r.id, r.company_name + " application", () => { searchJobs(); loadJobs(); })] : [])];
     })));
 }
+$("profileFilter").onchange = () => { page = 0; render(); };
 $("jobSearch").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchJobs, 300); };
 
 const now = new Date();
