@@ -87,9 +87,10 @@ PROFILE:\n${picker.value || val("me") || ""}\nJOB:\n${val("jd") || ""}`;
       const client = supabase.createClient(get("SUPABASE_URL"), get("SUPABASE_KEY"));
       const { data } = await client.auth.getSession();
       if (!data.session) return alert("Log in to the portal first, then try again.");
-      const last = await client.rpc("company_last_applied", { name: company });
+      const pid = picker.selectedOptions[0]?.dataset.id ? Number(picker.selectedOptions[0].dataset.id) : null;
+      const last = await client.rpc("company_last_applied_by", { name: company, p_candidate_id: pid });
       if (last.error) throw last.error;
-      if (last.data && !confirm(`Already applied to ${company} on ${new Date(last.data).toLocaleString()}. Save again?`)) return;
+      if (last.data && !confirm(`Already applied to ${company} with this profile on ${new Date(last.data).toLocaleString()}. Save again?`)) return;
       // Link the lead to the open prospect, so Prospect can show it as Applied.
       const open = (await client.from("prospect_open").select("job_id, company_name")
         .eq("user_id", data.session.user.id).maybeSingle()).data;
@@ -97,7 +98,7 @@ PROFILE:\n${picker.value || val("me") || ""}\nJOB:\n${val("jd") || ""}`;
       const linked = open && open.company_name.trim().toLowerCase() === company.trim().toLowerCase();
       const jobId = fromTab ? Number(fromTab[1]) : linked ? open.job_id : null;
       const { error } = await client.from("leads").insert({
-        company_name: company, job_id: jobId, job_title: val("lead_job"),
+        company_name: company, job_id: jobId, candidate_id: pid, job_title: val("lead_job"),
         candidate: picker.value ? picker.selectedOptions[0].text : (typeof candName === "function" ? candName() || null : null),
         jd_text: val("jd"), resume_text: resume,
         cover_letter: val("cl"), outreach_email: val("em"),
