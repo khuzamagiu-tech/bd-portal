@@ -15,12 +15,14 @@ $("home").insertAdjacentHTML("beforeend", `
   <ul id="prospectList"></ul>
   <div id="jobDetail" hidden>
     <h2 id="jobName"></h2>
+    <p id="jobApplied"></p>
     <p id="jobLinks"></p>
     <p id="jobText"></p>
   </div>
 </section>`);
 
-let jobsList = [], openRow = null, applied = new Set();
+let jobsList = [], openRow = null, appliedBy = new Map(), assigned = 0;
+const when = (list) => (list || []).map((a) => `Applied with ${a.name} on ${new Date(a.at).toLocaleString()}`);
 
 async function myId() {
   return (await db.auth.getSession()).data.session?.user.id;
@@ -28,13 +30,14 @@ async function myId() {
 
 function showDetail(job) {
   $("jobName").textContent = job.company_name;
+  $("jobApplied").textContent = when(appliedBy.get(job.id)).join(". ");
   $("jobLinks").replaceChildren(link("Open job description", job.jd_link));
   if (job.website) $("jobLinks").append(link("Website", job.website));
   const resume = document.createElement("button");
   resume.textContent = "Create resume";
   resume.addEventListener("click", () => {
     localStorage.setItem("portalJob", JSON.stringify({ company: job.company_name, jd: job.jd_text || "" }));
-    window.open("resume.html", "_blank");
+    window.open("resume.html", "job-" + job.id);  // the tab name carries the job
   });
   const close = document.createElement("button");
   close.textContent = "Close this prospect";
@@ -88,11 +91,20 @@ function render() {
     const name = document.createElement("strong");
     name.textContent = job.company_name;
     const apply = document.createElement("button");
-    const done = applied.has(job.id) && openRow?.job_id !== job.id;
-    apply.textContent = done ? "Applied" : openRow?.job_id === job.id ? "Open" : "Apply";
-    apply.disabled = done || (!!openRow && openRow.job_id !== job.id);
+    const dates = appliedBy.get(job.id) || [];
+    const done = dates.length > 0 && dates.length >= Math.max(assigned, 1);
+    apply.textContent = openRow?.job_id === job.id ? "Open" : done ? "Applied" : "Apply";
+    apply.disabled = !!openRow && openRow.job_id !== job.id;
     apply.addEventListener("click", () => openJob(job));
-    li.append(name, apply);
+    const info = document.createElement("div");
+    info.append(name);
+    when(dates).forEach((line) => {
+      const small = document.createElement("div");
+      small.style.cssText = "font-size:.85rem;color:var(--soft)";
+      small.textContent = line;
+      info.append(small);
+    });
+    li.append(info, apply);
     return li;
   }));
 }
@@ -117,8 +129,16 @@ async function loadProspectsNow() {
   const open = await limit(db.from("prospect_open").select("*").eq("user_id", id).maybeSingle(), "Open job check");
   if (open.error) return ($("prospectMsg").textContent = "Open job error: " + open.error.message);
   const ids = jobs.data.map((j) => j.id);
-  const done = ids.length ? await limit(db.from("leads").select("job_id").eq("owner_id", id).in("job_id", ids), "Applied check") : { data: [] };
-  applied = new Set((done.data || []).map((l) => l.job_id));
+  const [done, mine] = ids.length ? await Promise.all([
+    limit(db.rpc("prospect_applied", { p_job_ids: ids }), "Applied check"),
+    limit(db.from("candidate_access").select("candidate_id").eq("user_id", id), "Profile check")]) : [{ data: [] }, { data: [] }];
+  if (done.error) return ($("prospectMsg").textContent = "Applied check error: " + done.error.message);
+  assigned = (mine.data || []).length;
+  appliedBy = new Map();
+  (done.data || []).forEach((a) => {
+    if (!appliedBy.has(a.job_id)) appliedBy.set(a.job_id, []);
+    appliedBy.get(a.job_id).push({ name: a.candidate_name, at: a.applied_at });
+  });
   jobsList = jobs.data;
   openRow = open.data;
   render();
