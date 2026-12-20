@@ -57,6 +57,12 @@
   const button = (text, run) => Object.assign(el("button", text), { type: "button", onclick: run });
   const report = (id, error, ok) => ($(id).textContent = error ? error.message : ok);
 
+  const scriptLine = (p) => {
+    if (!p.script_last_run) return "Sender script: has not run yet.";
+    const mins = Math.max(0, Math.round((Date.now() - new Date(p.script_last_run)) / 60000));
+    return `Sender script last ran ${mins < 90 ? mins + " minutes" : Math.round(mins / 60) + " hours"} ago.` + (mins > 45 ? " Check its trigger." : "");
+  };
+
   const settingsRow = (person) => {
     const row = el("p"), count = el("select"), gaps = [1, 2, 3].map((n) => {
       const input = el("input");
@@ -112,7 +118,7 @@
       const card = el("article"), text = el("textarea");
       text.rows = 5;
       text.value = person.details;
-      card.append(el("h3", person.name + " (ID " + person.id + ")" + (person.outreach_paused ? " - OUTREACH PAUSED" : "")), text,
+      card.append(el("h3", person.name + " (ID " + person.id + ")" + (person.outreach_paused ? " - OUTREACH PAUSED" : "")), el("p", scriptLine(person)), text,
         button("Save changes", async () => {
           const { error } = await db.from("candidates").update({ details: text.value }).eq("id", person.id);
           report("cMsg", error, "Saved " + person.name);
