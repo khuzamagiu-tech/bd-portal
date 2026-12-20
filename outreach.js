@@ -23,7 +23,7 @@
     const { data, error, count } = await db.from("outreach").select("*", { count: "exact" })
       .eq("status", $("outStatus").value).order("id", { ascending: false }).limit(50);
     if (error) return ($("outMsg").textContent = error.message);
-    const profiles = await db.from("candidates").select("id, name, details").order("name");
+    const profiles = await db.from("candidates").select("id, name, details, outreach_paused").order("name");
     if (profiles.error) return ($("outMsg").textContent = profiles.error.message);
     $("outMsg").textContent = `${count} in this list` + (count > 50 ? " (newest 50 shown)" : "");
     $("outList").replaceChildren(...data.map((row) => {
@@ -35,6 +35,7 @@
       if (row.sent_at) dates.push(`Outreach email sent on ${new Date(row.sent_at).toLocaleString()} from ${profileName}`);
       if (row.status === "Sent" && row.next_at) dates.push(`next follow-up due ${new Date(row.next_at).toLocaleString()}`);
       if (row.status === "Replied") dates.push("reply received");
+      if (profiles.data.find((p) => p.id === row.candidate_id)?.outreach_paused && ["Queued", "Sent"].includes(row.status)) dates.push("outreach is paused by the admin");
       subject.readOnly = body.readOnly = row.status !== "Draft";
       const from = el("select");
       from.setAttribute("aria-label", "Send from profile");
