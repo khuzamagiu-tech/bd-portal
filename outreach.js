@@ -16,14 +16,14 @@
       <label for="cEmail">Email</label><input id="cEmail" type="email">
       <button id="cSave" type="button">Add draft</button></details>
     <select id="outStatus" aria-label="Status"></select><p id="outMsg" role="status"></p><div id="outList"></div></section>`);
-  ["Draft","Queued","Sending","Sent","Replied","Bounced","Finished","Stopped"].forEach((s) => $("outStatus").add(new Option(s)));
+  ["Draft","Queued","Sending","Sent","Replied","Bounced","Finished","Stopped","Failed"].forEach((s) => $("outStatus").add(new Option(s)));
   const el = (tag, text = "") => Object.assign(document.createElement(tag), { textContent: text });
 
   async function load() {
     const { data, error, count } = await db.from("outreach").select("*", { count: "exact" })
       .eq("status", $("outStatus").value).order("id", { ascending: false }).limit(50);
     if (error) return ($("outMsg").textContent = error.message);
-    const profiles = await db.from("candidates").select("id, name, details, outreach_paused").order("name");
+    const profiles = await db.from("candidates").select("id, name, details, outreach_paused, script_last_run").order("name");
     if (profiles.error) return ($("outMsg").textContent = profiles.error.message);
     $("outMsg").textContent = `${count} in this list` + (count > 50 ? " (newest 50 shown)" : "");
     $("outList").replaceChildren(...data.map((row) => {
@@ -36,6 +36,11 @@
       if (row.status === "Sent" && row.next_at) dates.push(`next follow-up due ${new Date(row.next_at).toLocaleString()}`);
       if (row.status === "Replied") dates.push("reply received");
       if (profiles.data.find((p) => p.id === row.candidate_id)?.outreach_paused && ["Queued", "Sent"].includes(row.status)) dates.push("outreach is paused by the admin");
+      const prof = profiles.data.find((p) => p.id === row.candidate_id);
+      if (row.status === "Queued") dates.push(prof?.script_last_run
+        ? `waiting for the sender script, which last ran ${new Date(prof.script_last_run).toLocaleString()}`
+        : "waiting for the sender script, which has not run yet");
+      if (row.last_error) dates.push("Not sent: " + row.last_error);
       subject.readOnly = body.readOnly = row.status !== "Draft";
       const from = el("select");
       from.setAttribute("aria-label", "Send from profile");
@@ -52,7 +57,7 @@
           if (status === "Queued" && !from.value) return alert("Choose the profile to send from.");
           const change = row.status === "Draft" ? { status, subject: subject.value, body: body.value, candidate_id: from.value || null } : { status };
           const { error } = await db.from("outreach").update(change).eq("id", row.id).eq("status", row.status);
-          if (error) return ($("outMsg").textContent = error.message);
+          if (error) return ($("outMsg").textContent = error.code === "23505" ? "This profile has already emailed or queued this person." : error.message);
           load();
         };
         card.append(b);
@@ -78,6 +83,19 @@
         action("Send", "Queued");
       }
       if (["Draft", "Queued", "Sent"].includes(row.status)) action("Stop", "Stopped");
+      const revive = (text, change, from) => {
+        const b = el("button", text);
+        b.onclick = async () => {
+          const { error } = await db.from("outreach").update(change).eq("id", row.id).eq("status", from);
+          if (error) return ($("outMsg").textContent = error.code === "23505" ? "This profile already has this person in another email." : error.message);
+          load();
+        };
+        card.append(b);
+      };
+      // Resume: a stopped email that was never sent goes back to a draft, a sent one continues its follow-ups.
+      if (row.status === "Stopped") revive("Resume",
+        row.thread_id ? { status: "Sent", last_error: null, next_at: new Date(Date.now() + 864e5).toISOString() } : { status: "Draft" }, "Stopped");
+      if (row.status === "Failed") revive("Try again", { status: "Queued", last_error: null }, "Failed");
       return card;
     }));
   }
