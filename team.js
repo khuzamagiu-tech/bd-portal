@@ -74,6 +74,15 @@
       "Days before follow-up 1 (after the first email): ", gaps[0], el("br"),
       "Days before follow-up 2 (after follow-up 1): ", gaps[1], el("br"),
       "Days before follow-up 3 (after follow-up 2): ", gaps[2],
+      el("br"),
+      button(person.outreach_paused ? "Resume outreach" : "Pause outreach (emails and follow-ups)", async () => {
+        const pausing = !person.outreach_paused;
+        if (pausing && !confirm(`Stop all emails and follow-ups for ${person.name}?`)) return;
+        const { error } = await db.rpc("set_outreach_paused", { p_candidate_id: person.id, p_paused: pausing });
+        if (error) return report("cMsg", error);
+        report("cMsg", null, pausing ? "Outreach paused for " + person.name : "Outreach resumed for " + person.name);
+        loadTeam();
+      }),
       button("Save follow-up settings", async () => {
         const { error } = await db.from("candidates").update({
           followup_count: Number(count.value), followup_gap1: Number(gaps[0].value),
@@ -103,7 +112,7 @@
       const card = el("article"), text = el("textarea");
       text.rows = 5;
       text.value = person.details;
-      card.append(el("h3", person.name + " (ID " + person.id + ")"), text,
+      card.append(el("h3", person.name + " (ID " + person.id + ")" + (person.outreach_paused ? " - OUTREACH PAUSED" : "")), text,
         button("Save changes", async () => {
           const { error } = await db.from("candidates").update({ details: text.value }).eq("id", person.id);
           report("cMsg", error, "Saved " + person.name);
