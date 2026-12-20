@@ -48,14 +48,29 @@
       profiles.data.forEach((p) => from.add(new Option("Send from: " + p.name, p.id)));
       from.value = row.candidate_id ?? "";
       from.disabled = row.status !== "Draft";
+      // Choose per email whether the PDFs go with the first message.
+      const tick = (label, saved, wanted) => {
+        const wrap = el("label"), box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = !!saved && wanted !== false;
+        box.disabled = !saved || row.status !== "Draft";
+        box.style.width = "auto";
+        wrap.style.cssText = "display:inline-block;margin:.5rem 1.2rem 0 0;font-weight:400";
+        wrap.append(box, " " + label + (saved ? "" : " (none saved)"));
+        return [wrap, box];
+      };
+      const [resumeLabel, resumeBox] = tick("Attach resume PDF", row.attachment_path, row.attach_resume);
+      const [coverLabel, coverBox] = tick("Attach cover letter PDF", row.cover_path, row.attach_cover);
       card.append(el("strong", `${row.company_name}: ${row.contact_name || ""}, ${row.contact_title || ""}`),
-        el("p", `${row.email} | follow-ups sent: ${row.step}${row.attachment_path ? " | resume PDF attached" : ""}${row.cover_path ? " | cover letter PDF attached" : ""}`), el("p", dates.join(". ")), from, subject, body);
+        el("p", `${row.email} | follow-ups sent: ${row.step}${row.attachment_path ? " | resume PDF attached" : ""}${row.cover_path ? " | cover letter PDF attached" : ""}`), el("p", dates.join(". ")), from,
+        ...(row.attachment_path || row.cover_path ? [resumeLabel, coverLabel] : []), subject, body);
       const action = (text, status) => {
         const b = el("button", text);
         b.onclick = async () => {
           if (status === "Queued" && body.value.includes("[Add ")) return alert("Replace the text in [brackets] first.");
           if (status === "Queued" && !from.value) return alert("Choose the profile to send from.");
-          const change = row.status === "Draft" ? { status, subject: subject.value, body: body.value, candidate_id: from.value || null } : { status };
+          const change = row.status === "Draft" ? { status, subject: subject.value, body: body.value, candidate_id: from.value || null,
+            attach_resume: resumeBox.checked, attach_cover: coverBox.checked } : { status };
           const { error } = await db.from("outreach").update(change).eq("id", row.id).eq("status", row.status);
           if (error) return ($("outMsg").textContent = error.code === "23505" ? "This profile has already emailed or queued this person." : error.message);
           load();
