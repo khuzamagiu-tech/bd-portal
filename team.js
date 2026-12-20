@@ -103,7 +103,7 @@
       const card = el("article"), text = el("textarea");
       text.rows = 5;
       text.value = person.details;
-      card.append(el("h3", person.name), text,
+      card.append(el("h3", person.name + " (ID " + person.id + ")"), text,
         button("Save changes", async () => {
           const { error } = await db.from("candidates").update({ details: text.value }).eq("id", person.id);
           report("cMsg", error, "Saved " + person.name);
