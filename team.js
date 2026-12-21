@@ -57,6 +57,39 @@
   const button = (text, run) => Object.assign(el("button", text), { type: "button", onclick: run });
   const report = (id, error, ok) => ($(id).textContent = error ? error.message : ok);
 
+  const limitRow = (person) => {
+    const row = el("p"), input = el("input");
+    input.type = "number"; input.min = 1; input.max = 200; input.value = person.daily_new_limit ?? 25;
+    input.style.width = "5rem";
+    input.setAttribute("aria-label", "New contacts emailed per day");
+    row.append("New contacts emailed per day (use 5 to 10 for a new Gmail): ", input,
+      button("Save daily limit", async () => {
+        const { error } = await db.from("candidates").update({ daily_new_limit: Number(input.value) }).eq("id", person.id);
+        report("cMsg", error, "Daily limit saved for " + person.name);
+      }));
+    return row;
+  };
+
+  // Each profile can have its own follow-up wording. Empty boxes use the shared templates.
+  const wordingRow = (person) => {
+    const box = document.createElement("details"), boxes = [1, 2, 3].map((n) => {
+      const t = el("textarea");
+      t.rows = 3;
+      t.value = person["followup_text" + n] ?? "";
+      t.placeholder = `Follow-up ${n}. Leave empty to use the shared template. Use {first_name}, {company}, {sender_name}.`;
+      t.setAttribute("aria-label", "Own wording for follow-up " + n);
+      return t;
+    });
+    box.append(el("summary", "Own follow-up wording for this profile"), ...boxes,
+      button("Save wording", async () => {
+        const { error } = await db.from("candidates").update({
+          followup_text1: boxes[0].value.trim() || null, followup_text2: boxes[1].value.trim() || null,
+          followup_text3: boxes[2].value.trim() || null }).eq("id", person.id);
+        report("cMsg", error, "Follow-up wording saved for " + person.name);
+      }));
+    return box;
+  };
+
   const scriptLine = (p) => {
     if (!p.script_last_run) return "Sender script: has not run yet.";
     const mins = Math.max(0, Math.round((Date.now() - new Date(p.script_last_run)) / 60000));
@@ -129,7 +162,7 @@
           if (error) return report("cMsg", error);
           loadTeam();
         }),
-        settingsRow(person), el("p", "Assigned to:"));
+        settingsRow(person), limitRow(person), wordingRow(person), el("p", "Assigned to:"));
       u.data.forEach((user) => {
         const label = el("label"), box = el("input");
         box.type = "checkbox";
