@@ -49,6 +49,17 @@
   <label for="fu2">Follow-up 2</label><textarea id="fu2" rows="4"></textarea>
   <label for="fu3">Follow-up 3</label><textarea id="fu3" rows="4"></textarea>
   <button id="fuSave" type="button">Save follow-up emails</button>
+  <h2>Backup</h2>
+  <p>Download your data as files to keep safe. They contain personal data, so store them carefully.</p>
+  <button id="bkJson" type="button">Download full backup (JSON)</button>
+  <button id="bkLeads" type="button">Applications (CSV)</button>
+  <button id="bkOut" type="button">Outreach (CSV)</button>
+  <p id="bkMsg" role="status"></p>
+  <h2>Do-not-contact list</h2>
+  <p>These people are never emailed from any profile.</p>
+  <input id="dncEmail" type="email" placeholder="email"><input id="dncReason" placeholder="reason (optional)">
+  <button id="dncAdd" type="button">Add to list</button>
+  <div id="dncList"></div>
   <h2>Sender script code</h2>
   <p id="codeInfo"></p>
   <textarea id="codeBox" rows="5" placeholder="Paste the latest sender-code.js here, then click Update. Every profile Gmail uses it on its next run."></textarea>
@@ -135,6 +146,74 @@
     return row;
   };
 
+  const pageAll = async (table, order) => {
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db.from(table).select("*").order(order).range(from, from + 999);
+      if (error) throw new Error(table + ": " + error.message);
+      out.push(...data);
+      if (data.length < 1000) return out;
+    }
+  };
+  const download = (name, text, type) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name;
+    a.click();
+  };
+  const toCsv = (rows) => {
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    const cell = (v) => {
+      let s = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+      if (/^[=+\-@]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    };
+    return [cols.map(cell).join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
+  };
+  const backup = async (what) => {
+    $("bkMsg").textContent = "Preparing...";
+    const stamp = new Date().toISOString().slice(0, 10);
+    try {
+      if (what === "json") {
+        const tables = [["profiles", "id"], ["candidates", "id"], ["candidate_access", "candidate_id"], ["pre_leads", "id"],
+          ["leads", "id"], ["outreach", "id"], ["outreach_replies", "id"], ["followup_templates", "step"], ["do_not_contact", "email"]];
+        const out = { exported_at: new Date().toISOString() };
+        for (const [table, order] of tables) out[table] = await pageAll(table, order);
+        download(`portal-backup-${stamp}.json`, JSON.stringify(out), "application/json");
+      } else {
+        download(`${what}-${stamp}.csv`, toCsv(await pageAll(what, "id")), "text/csv");
+      }
+      $("bkMsg").textContent = "Downloaded. Keep the file somewhere safe.";
+    } catch (e) { $("bkMsg").textContent = e.message; }
+  };
+  $("bkJson").onclick = () => backup("json");
+  $("bkLeads").onclick = () => backup("leads");
+  $("bkOut").onclick = () => backup("outreach");
+
+  async function loadDnc() {
+    const { data, error } = await db.from("do_not_contact").select("*").order("created_at", { ascending: false }).limit(200);
+    if (error) return ($("dncList").textContent = error.message);
+    $("dncList").replaceChildren(...data.map((d) => {
+      const row = el("p", `${d.email}${d.reason ? " (" + d.reason + ")" : ""} `);
+      row.append(button("Remove", async () => {
+        if (!confirm(`Allow emailing ${d.email} again?`)) return;
+        const r = await db.from("do_not_contact").delete().eq("email", d.email);
+        if (r.error) return report("cMsg", r.error);
+        loadDnc();
+      }));
+      return row;
+    }));
+    if (!data.length) $("dncList").textContent = "The list is empty.";
+  }
+  $("dncAdd").onclick = async () => {
+    const email = $("dncEmail").value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return ($("cMsg").textContent = "Enter a valid email.");
+    const { error } = await db.from("do_not_contact").insert({ email, reason: $("dncReason").value.trim() || "Added by admin" });
+    if (error && error.code !== "23505") return report("cMsg", error);
+    $("dncEmail").value = $("dncReason").value = "";
+    loadDnc();
+  };
+
   $("codeSave").onclick = async () => {
     const code = $("codeBox").value.trim();
     if (code.length < 500) return ($("cMsg").textContent = "Paste the whole sender code first.");
@@ -163,6 +242,7 @@
     $("codeInfo").textContent = info.data
       ? `Sender code last updated ${new Date(info.data.updated_at).toLocaleString()} (${info.data.code.length} characters).`
       : "No sender code saved yet. Paste it below.";
+    loadDnc();
     (t.data || []).forEach((x) => { const box = $("fu" + x.step); if (box) box.value = x.body; });
     $("cList").replaceChildren(...c.data.map((person) => {
       const card = el("article"), text = el("textarea");
