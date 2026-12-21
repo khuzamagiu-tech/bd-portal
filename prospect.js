@@ -93,7 +93,7 @@ function render() {
     const apply = document.createElement("button");
     const dates = appliedBy.get(job.id) || [];
     const done = dates.length > 0 && dates.length >= Math.max(assigned, 1);
-    apply.textContent = openRow?.job_id === job.id ? "Open" : done ? "Applied" : "Apply";
+    apply.textContent = openRow?.job_id === job.id ? "Open" : done ? "Applied" : dates.length ? `Applied ${dates.length}/${Math.max(assigned, 1)}` : "Apply";
     apply.disabled = !!openRow && openRow.job_id !== job.id;
     apply.addEventListener("click", () => openJob(job));
     const info = document.createElement("div");
