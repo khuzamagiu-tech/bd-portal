@@ -25,6 +25,14 @@
     if (error) return ($("outMsg").textContent = error.message);
     const profiles = await db.from("candidates").select("id, name, details, outreach_paused, script_last_run").order("name");
     if (profiles.error) return ($("outMsg").textContent = profiles.error.message);
+    // Earlier emails to the same person from the same profile, for the warning.
+    const emails = [...new Set(data.map((r) => r.email))];
+    const prior = emails.length
+      ? await db.from("outreach").select("id, email, candidate_id, sent_at").in("email", emails)
+          .not("sent_at", "is", null).order("sent_at", { ascending: false })
+      : { data: [] };
+    const lastSent = (row, cand) => (prior.data || []).find((p) => p.id !== row.id && p.email === row.email
+      && String(p.candidate_id ?? "") === String(cand ?? ""))?.sent_at;
     $("outMsg").textContent = `${count} in this list` + (count > 50 ? " (newest 50 shown)" : "");
     $("outList").replaceChildren(...data.map((row) => {
       const card = el("article"), subject = el("textarea"), body = el("textarea");
@@ -41,6 +49,8 @@
         ? `waiting for the sender script, which last ran ${new Date(prof.script_last_run).toLocaleString()}`
         : "waiting for the sender script, which has not run yet");
       if (row.last_error) dates.push("Not sent: " + row.last_error);
+      const earlier = row.status === "Draft" ? lastSent(row, row.candidate_id) : null;
+      if (earlier) dates.push(`Already emailed from this profile on ${new Date(earlier).toLocaleString()}. You can still send again.`);
       subject.readOnly = body.readOnly = row.status !== "Draft";
       const from = el("select");
       from.setAttribute("aria-label", "Send from profile");
@@ -69,6 +79,8 @@
         b.onclick = async () => {
           if (status === "Queued" && body.value.includes("[Add ")) return alert("Replace the text in [brackets] first.");
           if (status === "Queued" && !from.value) return alert("Choose the profile to send from.");
+          const before = status === "Queued" ? lastSent(row, Number(from.value)) : null;
+          if (before && !confirm(`${row.email} was already emailed from this profile on ${new Date(before).toLocaleString()}. Send again?`)) return;
           const change = row.status === "Draft" ? { status, subject: subject.value, body: body.value, candidate_id: from.value || null,
             attach_resume: resumeBox.checked, attach_cover: coverBox.checked } : { status };
           const { error } = await db.from("outreach").update(change).eq("id", row.id).eq("status", row.status);
