@@ -49,6 +49,10 @@
   <label for="fu2">Follow-up 2</label><textarea id="fu2" rows="4"></textarea>
   <label for="fu3">Follow-up 3</label><textarea id="fu3" rows="4"></textarea>
   <button id="fuSave" type="button">Save follow-up emails</button>
+  <h2>Sender script code</h2>
+  <p id="codeInfo"></p>
+  <textarea id="codeBox" rows="5" placeholder="Paste the latest sender-code.js here, then click Update. Every profile Gmail uses it on its next run."></textarea>
+  <button id="codeSave" type="button">Update sender code</button>
   <h2>Profiles</h2><div id="cList"></div>
 </section>`);
 
@@ -131,6 +135,15 @@
     return row;
   };
 
+  $("codeSave").onclick = async () => {
+    const code = $("codeBox").value.trim();
+    if (code.length < 500) return ($("cMsg").textContent = "Paste the whole sender code first.");
+    if (!confirm("Update the code that runs in every profile Gmail?")) return;
+    const { error } = await db.from("sender_code").upsert({ id: 1, code, updated_at: new Date().toISOString() });
+    report("cMsg", error, "Sender code updated. Profile Gmails use it on their next run.");
+    if (!error) { $("codeBox").value = ""; loadTeam(); }
+  };
+
   $("fuSave").onclick = async () => {
     const rows = [1, 2, 3].map((step) => ({ step, body: $("fu" + step).value.trim() }));
     if (rows.some((r) => !r.body)) return ($("cMsg").textContent = "Fill in all three follow-up emails.");
@@ -146,6 +159,10 @@
       db.from("followup_templates").select("*").order("step")]);
     const error = c.error || u.error || a.error || t.error;
     if (error) return report("cMsg", error);
+    const info = await db.from("sender_code").select("updated_at, code").eq("id", 1).maybeSingle();
+    $("codeInfo").textContent = info.data
+      ? `Sender code last updated ${new Date(info.data.updated_at).toLocaleString()} (${info.data.code.length} characters).`
+      : "No sender code saved yet. Paste it below.";
     (t.data || []).forEach((x) => { const box = $("fu" + x.step); if (box) box.value = x.body; });
     $("cList").replaceChildren(...c.data.map((person) => {
       const card = el("article"), text = el("textarea");
