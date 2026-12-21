@@ -32,6 +32,12 @@
     const lastSent = (row, cand) => (prior.data || []).find((p) => same(p, row, cand))?.sent_at;
     const lastOther = (row, cand) => (prior.data || []).filter((p) => p.email === row.email && !same(p, row, cand))
       .map((p) => p.sent_at).sort().pop();
+    const dncRes = emails.length ? await db.from("do_not_contact").select("email, reason").in("email", emails) : { data: [] };
+    const dnc = new Map((dncRes.data || []).map((d) => [d.email, d.reason]));
+    const repliedIds = data.filter((r) => r.status === "Replied").map((r) => r.id);
+    const replyRes = repliedIds.length
+      ? await db.from("outreach_replies").select("outreach_id, from_address, body, received_at").in("outreach_id", repliedIds).order("received_at")
+      : { data: [] };
     $("outMsg").textContent = `${count} in this list` + (count > 50 ? " (newest 50 shown)" : "");
     $("outList").replaceChildren(...data.map((row) => {
       const card = el("article"), subject = el("textarea"), body = el("textarea");
@@ -49,6 +55,8 @@
         : "waiting for the sender script, which has not run yet");
       if (row.last_error) dates.push("Not sent: " + row.last_error);
       const earlier = row.status === "Draft" ? lastSent(row, row.candidate_id) : null;
+      const blocked = dnc.has(row.email);
+      if (blocked) dates.push("On the do-not-contact list" + (dnc.get(row.email) ? ` (${dnc.get(row.email)})` : "") + ". It will not be emailed.");
       const other = row.status === "Draft" ? lastOther(row, row.candidate_id) : null;
       if (other) dates.push(`Another profile already emailed this person (last on ${new Date(other).toLocaleString()}).`);
       if (earlier) dates.push(`Already emailed from this profile on ${new Date(earlier).toLocaleString()}. You can still send again.`);
@@ -110,7 +118,7 @@
           ai.textContent = "Write with AI";
         };
         card.append(ai);
-        action("Send", "Queued");
+        if (!blocked) action("Send", "Queued");
       }
       if (["Draft", "Queued", "Sent"].includes(row.status)) action("Stop", "Stopped");
       const revive = (text, change, from) => {
@@ -126,6 +134,30 @@
       if (row.status === "Stopped") revive("Resume",
         row.thread_id ? { status: "Sent", last_error: null, next_at: new Date(Date.now() + 864e5).toISOString() } : { status: "Draft" }, "Stopped");
       if (row.status === "Failed") revive("Try again", { status: "Queued", last_error: null }, "Failed");
+      if (!blocked && ["Draft", "Queued", "Sent", "Stopped", "Replied"].includes(row.status)) {
+        const never = el("button", "Do not contact");
+        never.onclick = async () => {
+          if (!confirm(`Never email ${row.email} again from any profile?`)) return;
+          const { error } = await db.from("do_not_contact").insert({ email: row.email, reason: "Added by a BD" });
+          if (error && error.code !== "23505") return ($("outMsg").textContent = error.message);
+          if (["Draft", "Queued", "Sent"].includes(row.status)) await db.from("outreach").update({ status: "Stopped" }).eq("id", row.id);
+          load();
+        };
+        card.append(never);
+      }
+      const replies = (replyRes.data || []).filter((r) => r.outreach_id === row.id);
+      if (replies.length) {
+        const box = document.createElement("details");
+        box.open = true;
+        box.append(el("summary", `Replies (${replies.length})`));
+        replies.forEach((r) => {
+          box.append(el("p", `${r.from_address} on ${new Date(r.received_at).toLocaleString()}`));
+          const text = el("pre", r.body || "");
+          text.style.cssText = "white-space:pre-wrap;font:inherit;margin:0 0 .75rem";
+          box.append(text);
+        });
+        card.append(box);
+      }
       return card;
     }));
   }
