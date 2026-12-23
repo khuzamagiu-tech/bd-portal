@@ -30,8 +30,10 @@
     const prior = emails.length ? await db.rpc("emails_sent_by_profiles", { p_emails: emails }) : { data: [] };
     const same = (p, row, cand) => p.email === row.email && String(p.candidate_id ?? "") === String(cand ?? "");
     const lastSent = (row, cand) => (prior.data || []).find((p) => same(p, row, cand))?.sent_at;
+    // Which other profiles already emailed this person, with the date, newest first.
     const lastOther = (row, cand) => (prior.data || []).filter((p) => p.email === row.email && !same(p, row, cand))
-      .map((p) => p.sent_at).sort().pop();
+      .sort((a, b) => String(b.sent_at).localeCompare(String(a.sent_at)))
+      .map((p) => `${p.candidate_name || "another profile"} on ${new Date(p.sent_at).toLocaleString()}`);
     const dncRes = emails.length ? await db.from("do_not_contact").select("email, reason").in("email", emails) : { data: [] };
     const dnc = new Map((dncRes.data || []).map((d) => [d.email, d.reason]));
     const repliedIds = data.filter((r) => r.status === "Replied").map((r) => r.id);
@@ -58,7 +60,7 @@
       const blocked = dnc.has(row.email);
       if (blocked) dates.push("On the do-not-contact list" + (dnc.get(row.email) ? ` (${dnc.get(row.email)})` : "") + ". It will not be emailed.");
       const other = row.status === "Draft" ? lastOther(row, row.candidate_id) : null;
-      if (other) dates.push(`Another profile already emailed this person (last on ${new Date(other).toLocaleString()}).`);
+      if (other && other.length) dates.push(`Another profile already emailed this person: ${other.join("; ")}.`);
       if (earlier) dates.push(`Already emailed from this profile on ${new Date(earlier).toLocaleString()}. You can still send again.`);
       subject.readOnly = body.readOnly = row.status !== "Draft";
       const from = el("select");
@@ -90,7 +92,7 @@
           if (status === "Queued" && !from.value) return alert("Choose the profile to send from.");
           const before = status === "Queued" ? lastSent(row, Number(from.value)) : null;
           const elsewhere = status === "Queued" ? lastOther(row, Number(from.value)) : null;
-          if (elsewhere && !confirm(`Another profile already emailed ${row.email} on ${new Date(elsewhere).toLocaleString()}. Send from this profile as well?`)) return;
+          if (elsewhere && elsewhere.length && !confirm(`${row.email} was already emailed by: ${elsewhere.join("; ")}. Send from this profile as well?`)) return;
           if (before && !confirm(`${row.email} was already emailed from this profile on ${new Date(before).toLocaleString()}. Send again?`)) return;
           const change = row.status === "Draft" ? { status, subject: subject.value, body: body.value, candidate_id: from.value || null,
             attach_resume: resumeBox.checked, attach_cover: coverBox.checked } : { status };
