@@ -116,6 +116,7 @@ PROFILE:\n${picker.value || val("me") || ""}\nJOB:\n${val("jd") || ""}`;
   button.addEventListener("click", async () => {
     const company = val("lead_co") || prompt("Company name?")?.trim(), resume = val("out");
     if (!company || !resume) return alert("Generate the resume and fill in the company name first.");
+    if (picker.options.length > 1 && !picker.value) return alert("Choose the profile in the box above this button first.");
     button.disabled = true;
     try {
       // Read your Supabase details from app.js, so you only keep them in one place.
@@ -136,7 +137,7 @@ PROFILE:\n${picker.value || val("me") || ""}\nJOB:\n${val("jd") || ""}`;
       const jobId = fromTab ? Number(fromTab[1]) : linked ? open.job_id : null;
       const { error } = await client.from("leads").insert({
         company_name: company, job_id: jobId, candidate_id: pid, job_title: val("lead_job"),
-        candidate: picker.value ? picker.selectedOptions[0].text : (typeof candName === "function" ? candName() || null : null),
+        candidate: pid ? picker.selectedOptions[0].text : null,
         jd_text: val("jd"), resume_text: resume,
         cover_letter: val("cl"), outreach_email: val("em"),
       });
