@@ -14,6 +14,11 @@ $("home").insertAdjacentHTML("beforeend", `
   <div class="scroll" id="found"></div>
   <p><label for="profileFilter">Profile </label><select id="profileFilter"><option value="">All profiles</option></select></p>
   <h2>Jobs added to Pre Lead</h2><div class="scroll" id="added"></div>
+  <h2>Jobs added: pick dates</h2>
+  <p><label for="addFrom">From </label><input type="date" id="addFrom"> <label for="addTo">To </label><input type="date" id="addTo">
+  <select id="addBd" aria-label="BD person"><option value="">All BDs</option></select>
+  <button id="addRun" type="button">Show</button> <button id="addCsv" type="button">Download CSV</button></p>
+  <div class="scroll" id="addSummary"></div><div class="scroll" id="addList"></div>
   <h2>Monthly report</h2>
   <p><input type="month" id="month"><button id="csv">Download CSV</button></p>
   <div class="scroll" id="report"></div>
@@ -22,6 +27,60 @@ $("home").insertAdjacentHTML("beforeend", `
 </section>`);
 
 let rows = [], reportRows = [], page = 0, loadId = 0, admin = false;
+
+const profileName = (r) => r.candidates?.name ?? r.candidate ?? "";
+
+let addedRows = [];
+async function runAdded() {
+  const from = $("addFrom").value, to = $("addTo").value;
+  if (!from || !to || from > to) return ($("jobsMsg").textContent = "Choose a start date and an end date (start first).");
+  $("jobsMsg").textContent = "";
+  const start = new Date(from + "T00:00:00"), end = new Date(to + "T00:00:00");
+  end.setDate(end.getDate() + 1);
+  const found = [];
+  for (let offset = 0; ; offset += 1000) {
+    let q = db.from("pre_leads").select("id, company_name, status, created_at, owner_id, contacts, profiles(email)")
+      .gte("created_at", start.toISOString()).lt("created_at", end.toISOString())
+      .order("id", { ascending: false }).range(offset, offset + 999);
+    if ($("addBd").value) q = q.eq("owner_id", $("addBd").value);
+    const { data, error } = await q;
+    if (error) return ($("jobsMsg").textContent = error.message);
+    found.push(...data);
+    if (data.length < 1000) break;
+  }
+  addedRows = found;
+  const byBd = new Map();
+  found.forEach((r) => {
+    const o = byBd.get(who(r)) || { total: 0, approved: 0, withContacts: 0 };
+    o.total++;
+    if (r.status === "Approved") o.approved++;
+    if ((r.contacts || []).length) o.withContacts++;
+    byBd.set(who(r), o);
+  });
+  const rowsOut = [...byBd].sort((a, b) => b[1].total - a[1].total).map(([bd, o]) => [bd, o.total, o.approved, o.withContacts]);
+  rowsOut.push(["All BDs", found.length, found.filter((r) => r.status === "Approved").length, found.filter((r) => (r.contacts || []).length).length]);
+  $("addSummary").replaceChildren(table(["BD person", "Jobs added", "Approved", "With contacts"], rowsOut));
+  $("addList").replaceChildren(found.length
+    ? table(["Date and time", "Company", "BD", "Status", "Contacts"],
+        found.slice(0, 300).map((r) => [new Date(r.created_at).toLocaleString(), r.company_name, who(r), r.status, (r.contacts || []).length]))
+    : document.createTextNode("No jobs were added in these dates."));
+  if (found.length > 300) $("jobsMsg").textContent = `Showing the newest 300 of ${found.length}. The CSV has all of them.`;
+}
+const today = new Date().toLocaleDateString("en-CA");
+$("addTo").value = today;
+$("addFrom").value = today.slice(0, 8) + "01";
+$("addRun").onclick = runAdded;
+$("addCsv").onclick = () => {
+  if (!addedRows.length) return ($("jobsMsg").textContent = "Click Show first.");
+  const cell = (v) => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const text = [["Date and time", "Company", "BD", "Status", "Contacts"],
+    ...addedRows.map((r) => [new Date(r.created_at).toLocaleString(), r.company_name, who(r), r.status, (r.contacts || []).length])]
+    .map((r) => r.map(cell).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = `jobs-added-${$("addFrom").value}-to-${$("addTo").value}.csv`;
+  a.click();
+};
 
 async function loadAdded() {
   const n = new Date(), y = n.getFullYear(), m = n.getMonth(), d = n.getDate();
@@ -38,6 +97,7 @@ async function loadAdded() {
   // The admin gets every account; a user gets only their own.
   const people = await db.from("profiles").select("id, email").order("email");
   if (people.error) return ($("jobsMsg").textContent = people.error.message);
+  if ($("addBd").options.length < 2) people.data.forEach((p) => $("addBd").add(new Option(p.email, p.id)));
   $("added").replaceChildren(table(["BD person", "Today", "This week", "This month"],
     people.data.map((p) => [p.email, ...starts.map((from) =>
       jobs.filter((j) => j.owner_id === p.id && new Date(j.created_at) >= from).length)])));
@@ -60,7 +120,8 @@ function table(head, body) {
 }
 
 function render() {
-  const view = $("profileFilter").value ? rows.filter((r) => r.candidate === $("profileFilter").value) : rows;
+  const pick = $("profileFilter").value;
+  const view = pick ? rows.filter((r) => (pick === "none" ? !r.candidate_id : String(r.candidate_id) === pick)) : rows;
   const n = new Date(), y = n.getFullYear(), m = n.getMonth(), d = n.getDate();
   const monday = d - ((n.getDay() + 6) % 7), tomorrow = new Date(y, m, d + 1);
   const periods = [["Today", new Date(y, m, d)], ["This week", new Date(y, m, monday)], ["This month", new Date(y, m, 1)]];
@@ -95,7 +156,7 @@ function render() {
       const view = document.createElement("button");
       view.textContent = "View";
       view.onclick = () => showRecord(r);
-      return [new Date(r.created_at).toLocaleString(), r.company_name, r.job_title ?? "", r.candidate ?? "", who(r),
+      return [new Date(r.created_at).toLocaleString(), r.company_name, r.job_title ?? "", profileName(r), who(r),
         tick(r, "email_sent_at"), tick(r, "lead_at"), view,
         ...(admin ? [deleteButton("leads", r.id, r.company_name + " application", loadJobs)] : [])];
     })));
@@ -152,7 +213,7 @@ async function loadJobs() {
   const all = [];
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await db.from("leads")
-      .select("id, company_name, job_title, candidate, created_at, email_sent_at, lead_at, profiles(email)")
+      .select("id, company_name, job_title, candidate, candidate_id, candidates(name), created_at, email_sent_at, lead_at, profiles(email)")
       .or(wanted).order("id", { ascending: false }).range(offset, offset + 999);
     if (id !== loadId) return;
     if (error) return ($("jobsMsg").textContent = error.message);
@@ -161,8 +222,10 @@ async function loadJobs() {
   }
   rows = all;
   const keep = $("profileFilter").value;
+  const real = new Map(all.filter((r) => r.candidate_id).map((r) => [String(r.candidate_id), profileName(r)]));
   $("profileFilter").replaceChildren(new Option("All profiles", ""),
-    ...[...new Set(all.map((r) => r.candidate).filter(Boolean))].sort().map((n) => new Option(n, n)));
+    ...[...real].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => new Option(name, id)),
+    ...(all.some((r) => !r.candidate_id) ? [new Option("No profile saved", "none")] : []));
   $("profileFilter").value = [...$("profileFilter").options].some((o) => o.value === keep) ? keep : "";
   $("jobsMsg").textContent = "";
   render();
@@ -173,7 +236,7 @@ async function searchJobs() {
   const term = $("jobSearch").value.trim();
   if (!term) return $("found").replaceChildren();
   const { data, error } = await db.from("leads")
-    .select("id, company_name, job_title, candidate, created_at, profiles(email)")
+    .select("id, company_name, job_title, candidate, candidate_id, candidates(name), created_at, profiles(email)")
     .ilike("company_name", "%" + term + "%").order("id", { ascending: false }).limit(50);
   if (error) return ($("jobsMsg").textContent = error.message);
   if (!data.length) return ($("found").textContent = "No saved application matches that name.");
@@ -182,7 +245,7 @@ async function searchJobs() {
       const view = document.createElement("button");
       view.textContent = "View";
       view.onclick = () => showRecord(r);
-      return [new Date(r.created_at).toLocaleString(), r.company_name, r.job_title ?? "", r.candidate ?? "", who(r), view,
+      return [new Date(r.created_at).toLocaleString(), r.company_name, r.job_title ?? "", profileName(r), who(r), view,
         ...(admin ? [deleteButton("leads", r.id, r.company_name + " application", () => { searchJobs(); loadJobs(); })] : [])];
     })));
 }
