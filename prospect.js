@@ -15,6 +15,7 @@ $("home").insertAdjacentHTML("beforeend", `
   <ul id="prospectList"></ul>
   <div id="jobDetail" hidden>
     <h2 id="jobName"></h2>
+    <p id="jobAdded"></p>
     <p id="jobApplied"></p>
     <p id="jobLinks"></p>
     <p id="jobText"></p>
@@ -30,6 +31,7 @@ async function myId() {
 
 function showDetail(job) {
   $("jobName").textContent = job.company_name;
+  $("jobAdded").textContent = job.added_by ? `Added by ${job.added_by} on ${new Date(job.added_at).toLocaleString()}` : "";
   $("jobApplied").textContent = when(appliedBy.get(job.id)).join(". ");
   $("jobLinks").replaceChildren(link("Open job description", job.jd_link));
   if (job.website) $("jobLinks").append(link("Website", job.website));
@@ -98,6 +100,12 @@ function render() {
     apply.addEventListener("click", () => openJob(job));
     const info = document.createElement("div");
     info.append(name);
+    if (job.added_by) {
+      const by = document.createElement("div");
+      by.style.cssText = "font-size:.85rem;color:var(--soft)";
+      by.textContent = `Added by ${job.added_by}`;
+      info.append(by);
+    }
     when(dates).forEach((line) => {
       const small = document.createElement("div");
       small.style.cssText = "font-size:.85rem;color:var(--soft)";
