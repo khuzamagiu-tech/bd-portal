@@ -38,6 +38,10 @@
   </div>
 </section>
 <section class="team" id="teamPage" hidden>
+  <h2>All outreach</h2>
+  <p id="gpStatus"></p>
+  <button id="gpBtn" type="button">Pause ALL outreach now</button>
+  <p>This stops new emails and follow-ups for every profile at once. Pausing a single profile still works on each profile card below.</p>
   <h2>Add a profile</h2>
   <label for="cName">Full name</label><input id="cName">
   <label for="cDetails">Resume details (contact, skills, experience, education)</label><textarea id="cDetails" rows="8"></textarea>
@@ -146,6 +150,26 @@
     return row;
   };
 
+  let globalPaused = false;
+  async function loadGlobal() {
+    const { data, error } = await db.from("portal_settings").select("outreach_paused, paused_at").eq("id", 1).maybeSingle();
+    if (error) return ($("gpStatus").textContent = error.message);
+    globalPaused = !!data?.outreach_paused;
+    $("gpStatus").textContent = globalPaused
+      ? `ALL OUTREACH IS PAUSED since ${new Date(data.paused_at).toLocaleString()}. Nothing is sent from any profile.`
+      : "Outreach is running. Profiles you paused one by one stay paused.";
+    $("gpBtn").textContent = globalPaused ? "Resume all outreach" : "Pause ALL outreach now";
+    $("gpBtn").style.background = $("gpBtn").style.borderColor = globalPaused ? "" : "#b42318";
+  }
+  $("gpBtn").onclick = async () => {
+    const pausing = !globalPaused;
+    if (pausing && !confirm("Stop ALL emails and follow-ups for EVERY profile?")) return;
+    const { error } = await db.rpc("set_global_pause", { p_paused: pausing });
+    if (error) return report("cMsg", error);
+    report("cMsg", null, pausing ? "All outreach paused." : "All outreach resumed.");
+    loadGlobal();
+  };
+
   const pageAll = async (table, order) => {
     const out = [];
     for (let from = 0; ; from += 1000) {
@@ -243,6 +267,7 @@
       ? `Sender code last updated ${new Date(info.data.updated_at).toLocaleString()} (${info.data.code.length} characters).`
       : "No sender code saved yet. Paste it below.";
     loadDnc();
+    loadGlobal();
     (t.data || []).forEach((x) => { const box = $("fu" + x.step); if (box) box.value = x.body; });
     $("cList").replaceChildren(...c.data.map((person) => {
       const card = el("article"), text = el("textarea");
