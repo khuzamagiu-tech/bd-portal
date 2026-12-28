@@ -158,3 +158,10 @@ PROFILE:\n${picker.value || val("me") || ""}\nJOB:\n${val("jd") || ""}`;
     }
   });
 })();
+
+// Keeps the AI key saved in the portal account, so it never has to be pasted again.
+(() => {
+  const loader = document.createElement("script");
+  loader.src = "keysync.js";
+  document.body.append(loader);
+})();
