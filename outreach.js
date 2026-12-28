@@ -34,6 +34,7 @@
     const lastOther = (row, cand) => (prior.data || []).filter((p) => p.email === row.email && !same(p, row, cand))
       .sort((a, b) => String(b.sent_at).localeCompare(String(a.sent_at)))
       .map((p) => `${p.candidate_name || "another profile"} on ${new Date(p.sent_at).toLocaleString()}`);
+    const admin = typeof isAdmin === "function" ? await isAdmin() : false;
     const dncRes = emails.length ? await db.from("do_not_contact").select("email, reason").in("email", emails) : { data: [] };
     const dnc = new Map((dncRes.data || []).map((d) => [d.email, d.reason]));
     const repliedIds = data.filter((r) => r.status === "Replied").map((r) => r.id);
@@ -148,6 +149,22 @@
           load();
         };
         card.append(never);
+      }
+      // Admin only: remove an email that was never sent, together with its PDF files.
+      if (admin && !row.sent_at && row.status !== "Sending") {
+        const del = el("button", "Delete (admin)");
+        del.onclick = async () => {
+          if (!confirm(`Delete the email to ${row.email} permanently?`)) return;
+          const gone = await db.from("outreach").delete().eq("id", row.id).select("id");
+          if (gone.error || !gone.data.length) return ($("outMsg").textContent = gone.error?.message || "Not deleted.");
+          for (const [column, path] of [["attachment_path", row.attachment_path], ["cover_path", row.cover_path]]) {
+            if (!path) continue;
+            const other = await db.from("outreach").select("id").eq(column, path).limit(1);
+            if (!other.data?.length) await db.storage.from("resumes").remove([path]);
+          }
+          load();
+        };
+        card.append(del);
       }
       const replies = (replyRes.data || []).filter((r) => r.outreach_id === row.id);
       if (replies.length) {
