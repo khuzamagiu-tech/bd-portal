@@ -41,6 +41,8 @@
       ? await db.from("outreach_replies").select("outreach_id, from_address, body, received_at").in("outreach_id", repliedIds).order("received_at")
       : { data: [] };
     $("outMsg").textContent = `${count} in this list` + (count > 50 ? " (newest 50 shown)" : "");
+    const everyone = await db.from("portal_settings").select("outreach_paused").eq("id", 1).maybeSingle();
+    if (everyone.data?.outreach_paused) $("outMsg").textContent += ". ALL OUTREACH IS PAUSED BY THE ADMIN. Nothing is being sent right now.";
     $("outList").replaceChildren(...data.map((row) => {
       const card = el("article"), subject = el("textarea"), body = el("textarea");
       subject.rows = 1; subject.value = row.subject;
