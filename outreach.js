@@ -17,6 +17,13 @@
       <button id="cSave" type="button">Add draft</button></details>
     <select id="outStatus" aria-label="Status"></select><p id="outMsg" role="status"></p><div id="outList"></div></section>`);
   ["Draft","Queued","Sending","Sent","Replied","Bounced","Finished","Stopped","Failed"].forEach((s) => $("outStatus").add(new Option(s)));
+  // Own admin check, so this page does not depend on any other script.
+  const amAdmin = async () => {
+    const { data } = await db.auth.getSession();
+    if (!data.session) return false;
+    const me = await db.from("profiles").select("role").eq("id", data.session.user.id).maybeSingle();
+    return me.data?.role === "admin";
+  };
   const el = (tag, text = "") => Object.assign(document.createElement(tag), { textContent: text });
 
   async function load() {
@@ -34,7 +41,7 @@
     const lastOther = (row, cand) => (prior.data || []).filter((p) => p.email === row.email && !same(p, row, cand))
       .sort((a, b) => String(b.sent_at).localeCompare(String(a.sent_at)))
       .map((p) => `${p.candidate_name || "another profile"} on ${new Date(p.sent_at).toLocaleString()}`);
-    const admin = typeof isAdmin === "function" ? await isAdmin() : false;
+    const admin = await amAdmin();
     const dncRes = emails.length ? await db.from("do_not_contact").select("email, reason").in("email", emails) : { data: [] };
     const dnc = new Map((dncRes.data || []).map((d) => [d.email, d.reason]));
     const repliedIds = data.filter((r) => r.status === "Replied").map((r) => r.id);
