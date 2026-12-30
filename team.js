@@ -48,7 +48,7 @@
   <button id="cAdd">Add profile</button>
   <p id="cMsg" role="status"></p>
   <h2>Follow-up emails</h2>
-  <p>Use {first_name}, {company} and {sender_name}. Each follow-up goes in the same email thread.</p>
+  <p>Use {first_name}, {company}, {job_title} and {sender_name}. Do not use [square brackets]: they would be sent as they are. Each follow-up goes in the same email thread.</p>
   <label for="fu1">Follow-up 1</label><textarea id="fu1" rows="4"></textarea>
   <label for="fu2">Follow-up 2</label><textarea id="fu2" rows="4"></textarea>
   <label for="fu3">Follow-up 3</label><textarea id="fu3" rows="4"></textarea>
@@ -81,6 +81,12 @@
   const button = (text, run) => Object.assign(el("button", text), { type: "button", onclick: run });
   const report = (id, error, ok) => ($(id).textContent = error ? error.message : ok);
 
+  // Text in [brackets], or a {name} the system does not know, would be sent as it is.
+  const badPlaceholder = (text) => {
+    const known = ["{first_name}", "{company}", "{job_title}", "{sender_name}"];
+    return (text.match(/\[[^\]\n]{2,80}\]|\{[a-z_]+\}/gi) || []).find((m) => !known.includes(m));
+  };
+
   const limitRow = (person) => {
     const row = el("p"), input = el("input");
     input.type = "number"; input.min = 1; input.max = 200; input.value = person.daily_new_limit ?? 25;
@@ -100,12 +106,14 @@
       const t = el("textarea");
       t.rows = 3;
       t.value = person["followup_text" + n] ?? "";
-      t.placeholder = `Follow-up ${n}. Leave empty to use the shared template. Use {first_name}, {company}, {sender_name}.`;
+      t.placeholder = `Follow-up ${n}. Leave empty to use the shared template. Use {first_name}, {company}, {job_title}, {sender_name}.`;
       t.setAttribute("aria-label", "Own wording for follow-up " + n);
       return t;
     });
     box.append(el("summary", "Own follow-up wording for this profile"), ...boxes,
       button("Save wording", async () => {
+        const bad = boxes.map((b) => badPlaceholder(b.value)).find(Boolean);
+        if (bad) return report("cMsg", { message: `"${bad}" cannot be filled in automatically. Use {first_name}, {company}, {job_title} or {sender_name}.` });
         const { error } = await db.from("candidates").update({
           followup_text1: boxes[0].value.trim() || null, followup_text2: boxes[1].value.trim() || null,
           followup_text3: boxes[2].value.trim() || null }).eq("id", person.id);
@@ -285,6 +293,8 @@
   $("fuSave").onclick = async () => {
     const rows = [1, 2, 3].map((step) => ({ step, body: $("fu" + step).value.trim() }));
     if (rows.some((r) => !r.body)) return ($("cMsg").textContent = "Fill in all three follow-up emails.");
+    const bad = rows.map((r) => badPlaceholder(r.body)).find(Boolean);
+    if (bad) return ($("cMsg").textContent = `"${bad}" cannot be filled in automatically. Use {first_name}, {company}, {job_title} or {sender_name}, or remove it.`);
     const { error } = await db.from("followup_templates").upsert(rows);
     report("cMsg", error, "Follow-up emails saved.");
   };
