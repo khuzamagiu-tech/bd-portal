@@ -59,6 +59,11 @@
   <button id="bkLeads" type="button">Applications (CSV)</button>
   <button id="bkOut" type="button">Outreach (CSV)</button>
   <p id="bkMsg" role="status"></p>
+  <h2>Bounced addresses</h2>
+  <p>When an email bounces, that address is stopped for every profile. You see it here and can allow it again.</p>
+  <p><label for="alertEmail">Also email me an alert at </label><input id="alertEmail" type="email" placeholder="you@company.com" style="max-width:18rem">
+  <button id="alertSave" type="button">Save</button> <button id="bounceSeen" type="button">Mark all as seen</button></p>
+  <div id="bounceList"></div>
   <h2>Do-not-contact list</h2>
   <p>These people are never emailed from any profile.</p>
   <input id="dncEmail" type="email" placeholder="email"><input id="dncReason" placeholder="reason (optional)">
@@ -214,6 +219,36 @@
   $("bkLeads").onclick = () => backup("leads");
   $("bkOut").onclick = () => backup("outreach");
 
+  async function loadBounces() {
+    const [list, setting] = await Promise.all([
+      db.from("bounced_emails").select("email, bounced_at, seen, candidates(name)").order("bounced_at", { ascending: false }).limit(200),
+      db.from("portal_settings").select("alert_email").eq("id", 1).maybeSingle()]);
+    if (list.error) return ($("bounceList").textContent = list.error.message);
+    $("alertEmail").value = setting.data?.alert_email || "";
+    $("bounceList").replaceChildren(...list.data.map((b) => {
+      const row = el("p", `${b.seen ? "" : "NEW: "}${b.email} bounced from ${b.candidates?.name || "a profile"} on ${new Date(b.bounced_at).toLocaleString()} `);
+      row.append(button("Allow again", async () => {
+        if (!confirm(`Allow emailing ${b.email} again? Emails stopped because of this bounce go back to how they were.`)) return;
+        const r = await db.rpc("resume_bounce", { p_email: b.email });
+        if (r.error) return report("cMsg", r.error);
+        report("cMsg", null, b.email + " can be emailed again.");
+        loadBounces();
+      }));
+      return row;
+    }));
+    if (!list.data.length) $("bounceList").textContent = "No bounced addresses.";
+  }
+  $("alertSave").onclick = async () => {
+    const value = $("alertEmail").value.trim();
+    const { error } = await db.from("portal_settings").update({ alert_email: value || null }).eq("id", 1);
+    report("cMsg", error, value ? "Bounce alerts will be emailed to " + value : "Email alerts turned off.");
+  };
+  $("bounceSeen").onclick = async () => {
+    const { error } = await db.from("bounced_emails").update({ seen: true }).eq("seen", false);
+    if (error) return report("cMsg", error);
+    loadBounces();
+  };
+
   async function loadDnc() {
     const { data, error } = await db.from("do_not_contact").select("*").order("created_at", { ascending: false }).limit(200);
     if (error) return ($("dncList").textContent = error.message);
@@ -267,6 +302,7 @@
       ? `Sender code last updated ${new Date(info.data.updated_at).toLocaleString()} (${info.data.code.length} characters).`
       : "No sender code saved yet. Paste it below.";
     loadDnc();
+    loadBounces();
     loadGlobal();
     (t.data || []).forEach((x) => { const box = $("fu" + x.step); if (box) box.value = x.body; });
     $("cList").replaceChildren(...c.data.map((person) => {
@@ -412,5 +448,9 @@ PROFILE:\n${person?.details || "None selected."}\nJOB:\n${job ? job.company_name
     }
     const { data } = await db.from("profiles").select("role").eq("id", session.user.id).single();
     tab.hidden = data?.role !== "admin";
+    if (data?.role === "admin") {
+      const fresh = await db.from("bounced_emails").select("email", { count: "exact", head: true }).eq("seen", false);
+      tab.querySelector("strong").textContent = fresh.count ? `Profiles (${fresh.count} new bounces)` : "Profiles";
+    }
   }));
 })();
