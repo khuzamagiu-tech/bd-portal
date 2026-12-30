@@ -19,6 +19,7 @@ $("home").insertAdjacentHTML("beforeend", `
     <label for="jd">Job description link</label><input id="jd" type="url" placeholder="https://" required>
     <label for="jdText">Job description text</label><textarea id="jdText" rows="6"></textarea>
     <fieldset><legend>Contacts (name, title, email)</legend><div id="contactHolder"></div></fieldset>
+    <label for="jobTitle">Job title</label><input id="jobTitle" placeholder="For example: Senior Software Engineer">
     <label for="status">Status</label><select id="status"></select>
     <button id="saveBtn">Save job</button>
   </form>
@@ -114,7 +115,7 @@ async function loadPreLeads() {
     const name = document.createElement("strong");
     name.textContent = job.company_name;
     const info = document.createElement("div");
-    info.textContent = `Added ${day(job.created_at)} by ${job.profiles?.email ?? "unknown"}`;
+    info.textContent = `${job.job_title ? job.job_title + " | " : ""}Added ${day(job.created_at)} by ${job.profiles?.email ?? "unknown"}`;
     const select = document.createElement("select");
     select.setAttribute("aria-label", "Status of " + job.company_name);
     STATUSES.forEach((s) => select.add(new Option(s)));
@@ -129,6 +130,15 @@ async function loadPreLeads() {
     li.append(name, info, link("Job description", job.jd_link));
     if (job.website) li.append(link("Website", job.website));
     li.append(select);
+    const title = document.createElement("input");
+    title.placeholder = "Job title (used in emails). Click outside the box to save.";
+    title.setAttribute("aria-label", "Job title of " + job.company_name);
+    title.value = job.job_title ?? "";
+    title.addEventListener("change", async () => {
+      const { error } = await db.from("pre_leads").update({ job_title: title.value.trim() || null }).eq("id", job.id);
+      $("preMsg").textContent = error ? error.message : "Job title saved.";
+    });
+    li.append(title);
     const text = document.createElement("textarea");
     text.rows = 3;
     text.placeholder = "Paste the job description, then click outside the box to save";
@@ -172,6 +182,7 @@ $("preForm").addEventListener("submit", async (event) => {
       jd_link: $("jd").value.trim(),
       status: $("status").value,
       jd_text: $("jdText").value.trim() || null,
+      job_title: $("jobTitle").value.trim() || null,
       contacts,
     }));
     if (!error) {
