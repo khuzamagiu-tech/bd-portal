@@ -44,6 +44,8 @@
     const admin = await amAdmin();
     const dncRes = emails.length ? await db.from("do_not_contact").select("email, reason").in("email", emails) : { data: [] };
     const dnc = new Map((dncRes.data || []).map((d) => [d.email, d.reason]));
+    const badRes = emails.length ? await db.from("bounced_emails").select("email").in("email", emails) : { data: [] };
+    const bad = new Set((badRes.data || []).map((d) => d.email));
     const repliedIds = data.filter((r) => r.status === "Replied").map((r) => r.id);
     const replyRes = repliedIds.length
       ? await db.from("outreach_replies").select("outreach_id, from_address, body, received_at").in("outreach_id", repliedIds).order("received_at")
@@ -67,8 +69,9 @@
         : "waiting for the sender script, which has not run yet");
       if (row.last_error) dates.push("Not sent: " + row.last_error);
       const earlier = row.status === "Draft" ? lastSent(row, row.candidate_id) : null;
-      const blocked = dnc.has(row.email);
-      if (blocked) dates.push("On the do-not-contact list" + (dnc.get(row.email) ? ` (${dnc.get(row.email)})` : "") + ". It will not be emailed.");
+      const blocked = dnc.has(row.email) || bad.has(row.email);
+      if (dnc.has(row.email)) dates.push("On the do-not-contact list" + (dnc.get(row.email) ? ` (${dnc.get(row.email)})` : "") + ". It will not be emailed.");
+      if (bad.has(row.email)) dates.push("This address bounced, so it cannot be emailed from any profile unless the admin allows it again.");
       const other = row.status === "Draft" ? lastOther(row, row.candidate_id) : null;
       if (other && other.length) dates.push(`Another profile already emailed this person: ${other.join("; ")}.`);
       if (earlier) dates.push(`Already emailed from this profile on ${new Date(earlier).toLocaleString()}. You can still send again.`);
@@ -143,7 +146,7 @@
         card.append(b);
       };
       // Resume: a stopped email that was never sent goes back to a draft, a sent one continues its follow-ups.
-      if (row.status === "Stopped") revive("Resume",
+      if (row.status === "Stopped" && !blocked) revive("Resume",
         row.thread_id ? { status: "Sent", last_error: null, next_at: new Date(Date.now() + 864e5).toISOString() } : { status: "Draft" }, "Stopped");
       if (row.status === "Failed") revive("Try again", { status: "Queued", last_error: null }, "Failed");
       if (!blocked && ["Draft", "Queued", "Sent", "Stopped", "Replied"].includes(row.status)) {
